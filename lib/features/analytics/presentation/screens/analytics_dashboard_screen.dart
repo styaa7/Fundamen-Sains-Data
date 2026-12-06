@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-
+import '../../../../app/theme/app_colors.dart';
 import '../../../../core/services/ml_api_service.dart';
 
 /// Analytics Dashboard Screen — Menampilkan fitur ML SkripsiFlow
@@ -98,7 +98,6 @@ class _CompletionTimeTab extends StatefulWidget {
 }
 
 class _CompletionTimeTabState extends State<_CompletionTimeTab> {
-  final _formKey = GlobalKey<FormState>();
   double _stage = 3;
   double _progress = 37.5;
   double _days = 90;
@@ -141,13 +140,19 @@ class _CompletionTimeTabState extends State<_CompletionTimeTab> {
           ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
           const SizedBox(height: 20),
 
-          // Input sliders
-          _buildSlider('Tahapan Saat Ini', _stage, 1, 8, 7, (v) => setState(() => _stage = v)),
-          _buildSlider('Progress (%)', _progress, 0, 100, 100, (v) => setState(() => _progress = v)),
-          _buildSlider('Hari Sejak Mulai', _days, 1, 365, 364, (v) => setState(() => _days = v)),
-          _buildSlider('Total Konsultasi', _consultations, 0, 30, 30, (v) => setState(() => _consultations = v)),
-          _buildSlider('Total Revisi', _revisions, 0, 5, 5, (v) => setState(() => _revisions = v)),
-          _buildSlider('Rata-rata Hari/Stage', _avgDays, 5, 60, 55, (v) => setState(() => _avgDays = v)),
+          // Input sliders card
+          _buildDarkPanel(
+            child: Column(
+              children: [
+                _buildSlider('Tahapan Saat Ini', _stage, 1, 8, 7, (v) => setState(() => _stage = v)),
+                _buildSlider('Progress (%)', _progress, 0, 100, 100, (v) => setState(() => _progress = v), decimals: 1),
+                _buildSlider('Hari Sejak Mulai', _days, 1, 365, 364, (v) => setState(() => _days = v)),
+                _buildSlider('Total Konsultasi', _consultations, 0, 30, 30, (v) => setState(() => _consultations = v)),
+                _buildSlider('Total Revisi', _revisions, 0, 5, 5, (v) => setState(() => _revisions = v)),
+                _buildSlider('Rata-rata Hari/Stage', _avgDays, 5, 60, 55, (v) => setState(() => _avgDays = v)),
+              ],
+            ),
+          ),
 
           const SizedBox(height: 16),
           _buildPredictButton(_predict, _loading),
@@ -233,12 +238,18 @@ class _OntimeRiskTabState extends State<_OntimeRiskTab> {
           ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1),
           const SizedBox(height: 20),
 
-          _buildSlider('Tahapan Saat Ini', _stage, 1, 8, 7, (v) => setState(() => _stage = v)),
-          _buildSlider('Progress (%)', _progress, 0, 100, 100, (v) => setState(() => _progress = v)),
-          _buildSlider('Hari Sejak Mulai', _days, 1, 365, 364, (v) => setState(() => _days = v)),
-          _buildSlider('Konsultasi/Bulan', _consultFreq, 0, 5, 50, (v) => setState(() => _consultFreq = v), decimals: 1),
-          _buildSlider('Jumlah Revisi', _revisions, 0, 5, 5, (v) => setState(() => _revisions = v)),
-          _buildSlider('Stage Completion Rate', _completionRate, 0, 2, 20, (v) => setState(() => _completionRate = v), decimals: 2),
+          _buildDarkPanel(
+            child: Column(
+              children: [
+                _buildSlider('Tahapan Saat Ini', _stage, 1, 8, 7, (v) => setState(() => _stage = v)),
+                _buildSlider('Progress (%)', _progress, 0, 100, 100, (v) => setState(() => _progress = v)),
+                _buildSlider('Hari Sejak Mulai', _days, 1, 365, 364, (v) => setState(() => _days = v)),
+                _buildSlider('Konsultasi/Bulan', _consultFreq, 0, 5, 50, (v) => setState(() => _consultFreq = v), decimals: 1),
+                _buildSlider('Jumlah Revisi', _revisions, 0, 5, 5, (v) => setState(() => _revisions = v)),
+                _buildSlider('Stage Completion Rate', _completionRate, 0, 2, 20, (v) => setState(() => _completionRate = v), decimals: 2),
+              ],
+            ),
+          ),
 
           const SizedBox(height: 16),
           _buildPredictButton(_predict, _loading),
@@ -517,7 +528,7 @@ class _TopicCategoryTabState extends State<_TopicCategoryTab> {
                   gradient: LinearGradient(
                     colors: [
                       const Color(0xFF1E293B),
-                      const Color(0xFF1E293B).withOpacity(0.8),
+                      const Color(0xFF1E293B).withValues(alpha: 0.8),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(16),
@@ -573,17 +584,29 @@ class _TopicCategoryTabState extends State<_TopicCategoryTab> {
 // SHARED HELPER WIDGETS
 // =============================================================================
 
+Widget _buildDarkPanel({required Widget child}) {
+  return Container(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    decoration: BoxDecoration(
+      color: AppColors.slate800,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.slate700),
+    ),
+    child: child,
+  );
+}
+
 Widget _buildSectionHeader(String title, String subtitle, Color color) {
   return Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [color.withOpacity(0.15), color.withOpacity(0.05)],
+        colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.05)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: color.withOpacity(0.3)),
+      border: Border.all(color: color.withValues(alpha: 0.3)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -601,7 +624,7 @@ Widget _buildSectionHeader(String title, String subtitle, Color color) {
           subtitle,
           style: GoogleFonts.inter(
             fontSize: 13,
-            color: const Color(0xFF94A3B8),
+            color: AppColors.slate400,
           ),
         ),
       ],
@@ -626,16 +649,27 @@ Widget _buildSlider(
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: GoogleFonts.inter(color: const Color(0xFF94A3B8), fontSize: 13),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.inter(color: Colors.white.withValues(alpha: 0.9), fontSize: 13, fontWeight: FontWeight.w500),
+              ),
             ),
-            Text(
-              value.toStringAsFixed(decimals),
-              style: GoogleFonts.jetBrainsMono(
-                color: const Color(0xFF818CF8),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.slate900,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.slate700),
+              ),
+              child: Text(
+                value.toStringAsFixed(decimals),
+                style: GoogleFonts.jetBrainsMono(
+                  color: const Color(0xFF818CF8),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -643,9 +677,9 @@ Widget _buildSlider(
         SliderTheme(
           data: SliderThemeData(
             activeTrackColor: const Color(0xFF818CF8),
-            inactiveTrackColor: const Color(0xFF1E293B),
+            inactiveTrackColor: AppColors.slate700,
             thumbColor: const Color(0xFF818CF8),
-            overlayColor: const Color(0xFF818CF8).withOpacity(0.2),
+            overlayColor: const Color(0xFF818CF8).withValues(alpha: 0.2),
             trackHeight: 4,
           ),
           child: Slider(
@@ -668,7 +702,7 @@ Widget _buildPredictButton(VoidCallback onPressed, bool loading) {
     child: ElevatedButton(
       onPressed: loading ? null : onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF818CF8),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         elevation: 0,
@@ -682,12 +716,19 @@ Widget _buildPredictButton(VoidCallback onPressed, bool loading) {
                 strokeWidth: 2.5,
               ),
             )
-          : Text(
-              '🚀 Prediksi Sekarang',
-              style: GoogleFonts.outfit(
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.auto_awesome_rounded, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  'Prediksi Sekarang',
+                  style: GoogleFonts.outfit(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15.5,
+                  ),
+                ),
+              ],
             ),
     ),
   );
@@ -700,14 +741,14 @@ Widget _buildResultCard({
   required List<Widget> children,
 }) {
   return Container(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: const Color(0xFF1E293B),
+      color: AppColors.slate800,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: color.withOpacity(0.4)),
+      border: Border.all(color: color.withValues(alpha: 0.4)),
       boxShadow: [
         BoxShadow(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),
@@ -718,21 +759,29 @@ Widget _buildResultCard({
       children: [
         Row(
           children: [
-            Icon(icon, color: color, size: 24),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 title,
                 style: GoogleFonts.outfit(
-                  color: color,
+                  color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 18,
+                  fontSize: 17,
                 ),
               ),
             ),
           ],
         ),
-        const Divider(color: Color(0xFF334155), height: 24),
+        const Divider(color: AppColors.slate700, height: 24),
         ...children,
       ],
     ),
@@ -741,23 +790,28 @@ Widget _buildResultCard({
 
 Widget _buildMetricRow(String label, String value) {
   return Padding(
-    padding: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: GoogleFonts.inter(
-            color: const Color(0xFF94A3B8),
+            color: AppColors.slate400,
             fontSize: 13,
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.jetBrainsMono(
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.jetBrainsMono(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -770,9 +824,9 @@ Widget _buildErrorCard(String error) {
     padding: const EdgeInsets.all(14),
     margin: const EdgeInsets.only(bottom: 16),
     decoration: BoxDecoration(
-      color: const Color(0xFFEF4444).withOpacity(0.1),
+      color: const Color(0xFFEF4444).withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.3)),
+      border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
     ),
     child: Row(
       children: [

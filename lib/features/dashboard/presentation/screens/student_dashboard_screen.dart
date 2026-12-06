@@ -10,6 +10,7 @@ import '../../../../core/models/topic_model.dart';
 import '../../../../core/models/topic_change_request_model.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/calendar_sync_sheet.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -907,37 +908,43 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.slate900,
-                letterSpacing: -0.2,
-              ),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.slate200,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
                 child: Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate700),
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.slate900,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (subtitle != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.slate200,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate700),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-        if (actionText != null && onActionTap != null)
+        if (actionText != null && onActionTap != null) ...[
+          const SizedBox(width: 8),
           InkWell(
             onTap: onActionTap,
             borderRadius: BorderRadius.circular(8),
@@ -953,6 +960,7 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
               ),
             ),
           ),
+        ],
       ],
     );
   }
@@ -1540,6 +1548,7 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
               border: Border.all(color: AppColors.border),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
@@ -1551,11 +1560,18 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
                       ),
                     ),
-                    const Icon(Icons.access_time_rounded, size: 14, color: AppColors.slate400),
-                    const SizedBox(width: 6),
-                    Text(
-                      timeStr,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded, size: 14, color: AppColors.slate500),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        timeStr,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate700),
+                      ),
                     ),
                   ],
                 ),
@@ -1603,9 +1619,9 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
-                  onPressed: () => context.push('/student/consultation'),
-                  icon: const Icon(Icons.notes_rounded, size: 15),
-                  label: const Text('Lihat Riwayat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  onPressed: () => CalendarSyncSheet.show(context, upcoming),
+                  icon: const Icon(Icons.sync_rounded, size: 15),
+                  label: const Text('Sinkron Kalender', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
               ),
             ],

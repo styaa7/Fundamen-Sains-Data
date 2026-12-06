@@ -1,0 +1,25 @@
+{
+  "projectId": "7511494132501707749",
+  "projectName": "projects/7511494132501707749",
+  "title": "Design System Generator",
+  "projectType": "DESIGN_V2",
+  "designSystem": {
+    "canvasAsset": "assets/canvas_node_node_4366389245789376037",
+    "displayName": "SkripsiFlow — Design System",
+    "v1SyncedAsset": "assets/4301432072148587750",
+    "batchUploadNodeId": "node_9229434727705522845",
+    "localDesignMd": ".stitch/DESIGN.md"
+  },
+  "screens": [
+    {
+      "id": "7a8c528e9685491cbd1c6ed80c2effad",
+      "name": "projects/7511494132501707749/screens/7a8c528e9685491cbd1c6ed80c2effad",
+      "title": "Monitoring Progress Skripsi",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2746,
+      "htmlFile": "projects/7511494132501707749/files/55e66f4b701f4cb18fcd7689b50c9cc6",
+      "screenshotFile": "projects/7511494132501707749/files/1f6f2d0017e94e39be72a74dd4a61da7"
+    }
+  ]
+}

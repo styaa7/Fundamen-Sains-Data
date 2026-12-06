@@ -323,6 +323,7 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
               ? (_activeChangeRequest != null && _activeChangeRequest!.isPending
                   ? FloatingActionButton.extended(
                       backgroundColor: AppColors.slate400,
+                      shape: const StadiumBorder(),
                       icon: const Icon(Icons.lock_outline_rounded, color: AppColors.white),
                       label: const Text('Menunggu Review Dosen', style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
                       onPressed: () {
@@ -335,13 +336,15 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
                       },
                     )
                   : FloatingActionButton.extended(
-                      backgroundColor: AppColors.warning,
+                      backgroundColor: AppColors.primary,
+                      shape: const StadiumBorder(),
                       icon: const Icon(Icons.swap_horiz_rounded, color: AppColors.white),
                       label: const Text('Ganti Topik Skripsi', style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
                       onPressed: () => _showRequestTopicChangeModal(),
                     ))
               : FloatingActionButton.extended(
                   backgroundColor: AppColors.primary,
+                  shape: const StadiumBorder(),
                   icon: const Icon(Icons.add_rounded, color: AppColors.white),
                   label: const Text('Ajukan Topik Baru', style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
                   onPressed: () async {
@@ -422,38 +425,40 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
                               margin: const EdgeInsets.only(bottom: 16),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight.withValues(alpha: 0.4),
+                                color: AppColors.successLight,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                                border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
                               ),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(Icons.verified_rounded, color: AppColors.primary, size: 24),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.verified_rounded, color: AppColors.success, size: 20),
+                                      const SizedBox(width: 8),
+                                      const Expanded(
+                                        child: Text(
                                           'Topik Skripsi Telah Disetujui',
-                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.success),
                                         ),
-                                        const SizedBox(height: 2),
-                                        const Text(
-                                          'Pengajuan topik baru dinonaktifkan. Anda dapat mengajukan pergantian topik jika diperlukan.',
-                                          style: TextStyle(fontSize: 11, color: AppColors.slate600),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: AppColors.primary,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                                         ),
-                                      ],
-                                    ),
+                                        onPressed: () => _showRequestTopicChangeModal(),
+                                        child: const Text('Ganti Topik'),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: AppColors.warning,
-                                      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                                    ),
-                                    onPressed: () => _showRequestTopicChangeModal(),
-                                    child: const Text('Ganti Topik'),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Pengajuan topik baru dinonaktifkan. Anda dapat mengajukan pergantian topik jika diperlukan.',
+                                    style: TextStyle(fontSize: 11.5, color: AppColors.slate600, height: 1.4),
                                   ),
                                 ],
                               ),
@@ -526,13 +531,13 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
                                     ),
                                   ),
                                 ],
-                                const Divider(height: 20),
+                                const Divider(height: 20, color: AppColors.slate100),
                                 const Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text('Buka Detail Evaluasi',
                                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                                    Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.primary),
+                                    Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                                   ],
                                 ),
                               ],

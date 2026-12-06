@@ -224,13 +224,13 @@ class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
                                           ),
                                         ],
                                       ),
-                                      const Divider(height: 20),
+                                      const Divider(height: 20, color: AppColors.slate100),
                                       const Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text('Buka Detail Evaluasi',
                                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                                          Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.primary),
+                                          Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                                         ],
                                       ),
                                     ],
@@ -256,8 +256,9 @@ class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.slate100,
+          color: isSelected ? AppColors.primary : AppColors.white,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
         ),
         child: Text(
           label,

@@ -211,6 +211,7 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
                 _loadConsultations();
               },
               backgroundColor: AppColors.primary,
+              shape: const StadiumBorder(),
               icon: const Icon(Icons.add_rounded, color: AppColors.white),
               label: const Text('Ajukan Konsultasi', style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
             )
@@ -267,20 +268,33 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.primary),
-                      const SizedBox(width: 6),
-                      Text(dateStr, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate900)),
-                    ],
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            dateStr,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate900),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   StatusBadge.fromStatus(item.status.name.toUpperCase()),
                 ],
               ),
               const SizedBox(height: 6),
               Text(timeStr, style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
-              const Divider(height: 20),
+              const Divider(height: 20, color: AppColors.slate100),
 
               if (item.lecturerName != null && item.lecturerName!.isNotEmpty)
                 Padding(
@@ -355,7 +369,7 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
                             ),
                           ],
                         ),
-                        Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.primary),
+                        Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
                       ],
                     ),
                   ),

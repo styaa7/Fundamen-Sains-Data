@@ -204,64 +204,97 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
           Container(
             color: AppColors.white,
             padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF2FF),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFC7D2FE)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.analytics_outlined, size: 18, color: AppColors.primary),
-                            SizedBox(width: 6),
-                            Text('Rata-rata Progress', style: TextStyle(fontSize: 11, color: AppColors.slate600, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${_averageProgress.toStringAsFixed(1)}%',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.school_outlined, size: 18, color: AppColors.success),
-                            SizedBox(width: 6),
-                            Text('Skripsi Berjalan', style: TextStyle(fontSize: 11, color: AppColors.slate600, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${_theses.length} Mahasiswa',
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.success),
-                        ),
-                      ],
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Rata-rata Progress',
+                                  style: TextStyle(fontSize: 11.5, color: AppColors.slate600, fontWeight: FontWeight.w600),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.trending_up_rounded, size: 15, color: AppColors.primary),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${_averageProgress.toStringAsFixed(1)}%',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.slate900),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Skripsi Berjalan',
+                                  style: TextStyle(fontSize: 11.5, color: AppColors.slate600, fontWeight: FontWeight.w600),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.infoLight,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.school_outlined, size: 15, color: AppColors.info),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${_theses.length} Mahasiswa',
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.slate900),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -345,20 +378,59 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFEEF2FF),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              'Tahap #$stageOrder: $stageName',
-                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                                          Expanded(
+                                            child: Align(
+                                              alignment: Alignment.centerLeft,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: progressPct >= 100 || stageOrder >= 7
+                                                      ? AppColors.successLight
+                                                      : AppColors.primaryLight,
+                                                  borderRadius: BorderRadius.circular(20),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      progressPct >= 100 || stageOrder >= 7
+                                                          ? Icons.check_circle_outline_rounded
+                                                          : Icons.flag_outlined,
+                                                      size: 13,
+                                                      color: progressPct >= 100 || stageOrder >= 7
+                                                          ? AppColors.success
+                                                          : AppColors.primary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Flexible(
+                                                      child: Text(
+                                                        'Tahap #$stageOrder: $stageName',
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: progressPct >= 100 || stageOrder >= 7
+                                                              ? AppColors.success
+                                                              : AppColors.primary,
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                             ),
                                           ),
+                                          const SizedBox(width: 8),
                                           Text(
                                             '${progressPct.toStringAsFixed(0)}%',
-                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary),
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w800,
+                                              color: progressPct >= 100 || stageOrder >= 7
+                                                  ? AppColors.success
+                                                  : AppColors.slate900,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -384,7 +456,11 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
                                         child: LinearProgressIndicator(
                                           value: progressPct / 100.0,
                                           backgroundColor: AppColors.slate200,
-                                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            progressPct >= 100 || stageOrder >= 7
+                                                ? AppColors.success
+                                                : AppColors.primary,
+                                          ),
                                           minHeight: 6,
                                         ),
                                       ),

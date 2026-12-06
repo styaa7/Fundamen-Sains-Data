@@ -57,12 +57,27 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: () async {
-              await ref.read(authControllerProvider.notifier).logout();
-              if (context.mounted) context.go('/login');
-            },
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () async {
+                  await ref.read(authControllerProvider.notifier).logout();
+                  if (context.mounted) context.go('/login');
+                },
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: const Icon(Icons.logout_rounded, size: 18, color: AppColors.danger),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -86,31 +101,47 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 2.0,
+                childAspectRatio: 1.75,
                 children: [
                   _AdminStatCard(
                     title: 'Total Mahasiswa',
                     count: _isLoadingStats ? '...' : '${_stats['students']}',
                     icon: Icons.school_outlined,
                     color: AppColors.primary,
+                    onTap: () async {
+                      await context.push('/admin/users');
+                      _loadStats();
+                    },
                   ),
                   _AdminStatCard(
                     title: 'Total Dosen',
                     count: _isLoadingStats ? '...' : '${_stats['lecturers']}',
                     icon: Icons.badge_outlined,
                     color: AppColors.accent,
+                    onTap: () async {
+                      await context.push('/admin/users');
+                      _loadStats();
+                    },
                   ),
                   _AdminStatCard(
                     title: 'Topik Diajukan',
                     count: _isLoadingStats ? '...' : '${_stats['topics']}',
                     icon: Icons.assignment_outlined,
                     color: AppColors.warning,
+                    onTap: () async {
+                      await context.push('/admin/topics');
+                      _loadStats();
+                    },
                   ),
                   _AdminStatCard(
                     title: 'Sesi Konsultasi',
                     count: _isLoadingStats ? '...' : '${_stats['consultations']}',
                     icon: Icons.event_available_outlined,
                     color: AppColors.success,
+                    onTap: () async {
+                      await context.push('/admin/theses');
+                      _loadStats();
+                    },
                   ),
                 ],
               ),
@@ -121,35 +152,36 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
               const SizedBox(height: 12),
               AppCard(
+                padding: EdgeInsets.zero,
                 child: Column(
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.people_alt_outlined, color: AppColors.primary),
-                      title: const Text('Kelola Data Mahasiswa & Dosen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Lihat data akun, ubah profil, atau kelola pengguna', style: TextStyle(fontSize: 12)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                    _AdminMenuRow(
+                      icon: Icons.people_alt_outlined,
+                      color: AppColors.primary,
+                      title: 'Kelola Data Mahasiswa & Dosen',
+                      subtitle: 'Lihat data akun, ubah profil, atau kelola pengguna',
                       onTap: () async {
                         await context.push('/admin/users');
                         _loadStats();
                       },
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.folder_copy_outlined, color: AppColors.accent),
-                      title: const Text('Rekapitulasi Pengajuan Topik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Review seluruh usulan topik mahasiswa & calon pembimbing', style: TextStyle(fontSize: 12)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _AdminMenuRow(
+                      icon: Icons.folder_copy_outlined,
+                      color: AppColors.warning,
+                      title: 'Rekapitulasi Pengajuan Topik',
+                      subtitle: 'Review seluruh usulan topik mahasiswa & calon pembimbing',
                       onTap: () async {
                         await context.push('/admin/topics');
                         _loadStats();
                       },
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.analytics_outlined, color: AppColors.success),
-                      title: const Text('Monitoring Laju Kelulusan Skripsi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Laporan progress mahasiswa & 8 tahapan skripsi', style: TextStyle(fontSize: 12)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _AdminMenuRow(
+                      icon: Icons.analytics_outlined,
+                      color: AppColors.success,
+                      title: 'Monitoring Laju Kelulusan Skripsi',
+                      subtitle: 'Laporan progress mahasiswa & 8 tahapan skripsi',
                       onTap: () async {
                         await context.push('/admin/theses');
                         _loadStats();
@@ -171,18 +203,21 @@ class _AdminStatCard extends StatelessWidget {
   final String count;
   final IconData icon;
   final Color color;
+  final VoidCallback? onTap;
 
   const _AdminStatCard({
     required this.title,
     required this.count,
     required this.icon,
     required this.color,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -190,20 +225,102 @@ class _AdminStatCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.slate500, fontWeight: FontWeight.w500),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: color),
+              ),
+              Text(
+                count,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.slate900,
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(icon, size: 18, color: color),
             ],
           ),
-          Text(count, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.slate900)),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.slate600,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _AdminMenuRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _AdminMenuRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 20, color: color),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.slate500,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.slate400),
+          ],
+        ),
       ),
     );
   }

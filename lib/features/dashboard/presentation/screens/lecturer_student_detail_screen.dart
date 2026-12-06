@@ -397,36 +397,43 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isCompletedAll ? AppColors.successLight : AppColors.primaryLight,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isCompletedAll ? Icons.school_rounded : Icons.trending_up_rounded,
-                          color: isCompletedAll ? AppColors.success : AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Status Progres Skripsi',
-                            style: TextStyle(fontSize: 11, color: AppColors.slate500, fontWeight: FontWeight.w500),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isCompletedAll ? AppColors.successLight : AppColors.primaryLight,
+                            shape: BoxShape.circle,
                           ),
-                          Text(
-                            isCompletedAll ? 'Lulus / Selesai' : 'Tahap $currentStage dari 8 Berjalan',
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                          child: Icon(
+                            isCompletedAll ? Icons.school_rounded : Icons.trending_up_rounded,
+                            color: isCompletedAll ? AppColors.success : AppColors.primary,
+                            size: 20,
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Status Progres Skripsi',
+                                style: TextStyle(fontSize: 11, color: AppColors.slate500, fontWeight: FontWeight.w500),
+                              ),
+                              Text(
+                                isCompletedAll ? 'Lulus / Selesai' : 'Tahap $currentStage dari 8 Berjalan',
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${(progress * 100).toInt()}%',
                     style: TextStyle(
@@ -488,132 +495,123 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
             final isCompleted = statusStr == 'COMPLETED';
             final isInProgress = statusStr == 'IN_PROGRESS';
             final isLocked = statusStr == 'NOT_STARTED';
+            final isLast = stageOrder == 8;
 
             final studentNotes = dbStage?['student_notes'] as String?;
             final completedDate = dbStage?['completed_date'] as String?;
+            final showDetails = isInProgress ||
+                (studentNotes != null && studentNotes.isNotEmpty) ||
+                (completedDate != null && completedDate.isNotEmpty);
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
+            return IntrinsicHeight(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Timeline Node & Line
-                  Column(
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: isCompleted
-                              ? AppColors.success
-                              : (isInProgress ? AppColors.primary : AppColors.slate200),
-                          shape: BoxShape.circle,
-                          boxShadow: isInProgress
-                              ? [
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  )
-                                ]
-                              : null,
+                  // Timeline Node & Connecting Rail
+                  SizedBox(
+                    width: 28,
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 10),
+                        _buildStageNode(
+                          isCompleted: isCompleted,
+                          isInProgress: isInProgress,
                         ),
-                        child: Center(
-                          child: Icon(
-                            isCompleted
-                                ? Icons.check_rounded
-                                : (isInProgress ? Icons.hourglass_top_rounded : Icons.lock_outline_rounded),
-                            size: 16,
-                            color: isLocked ? AppColors.slate400 : AppColors.white,
+                        if (!isLast)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              color: isCompleted
+                                  ? AppColors.success.withValues(alpha: 0.45)
+                                  : AppColors.slate200,
+                            ),
                           ),
-                        ),
-                      ),
-                      if (stageOrder < 8)
-                        Container(
-                          width: 2,
-                          height: 48,
-                          color: isCompleted ? AppColors.success : AppColors.slate200,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 12),
 
                   // Stage Content Card
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isInProgress
-                            ? AppColors.primaryLight.withValues(alpha: 0.25)
-                            : (isCompleted ? AppColors.white : AppColors.slate50),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isInProgress
-                              ? AppColors.primary
-                              : (isCompleted ? AppColors.border : AppColors.slate200),
-                          width: isInProgress ? 1.5 : 1,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Tahap $stageOrder • $stageName',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: isLocked ? AppColors.slate500 : AppColors.slate900,
-                                ),
-                              ),
-                              StatusBadge.fromStatus(statusStr),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            stageDesc,
-                            style: const TextStyle(fontSize: 11, color: AppColors.slate500),
-                          ),
-                          if (completedDate != null && completedDate.isNotEmpty) ...[
-                            const SizedBox(height: 6),
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                      child: AppCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: isInProgress
+                            ? Border.all(color: AppColors.primary.withValues(alpha: 0.6), width: 1.5)
+                            : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Icon(Icons.event_available_rounded, size: 12, color: AppColors.success),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Selesai pada: $completedDate',
-                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.success),
-                                ),
-                              ],
-                            ),
-                          ],
-                          if (studentNotes != null && studentNotes.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: AppColors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(Icons.sticky_note_2_outlined, size: 13, color: AppColors.slate500),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      studentNotes,
-                                      style: const TextStyle(fontSize: 11, color: AppColors.slate700, fontStyle: FontStyle.italic),
+                                Expanded(
+                                  child: Text(
+                                    '$stageOrder. $stageName',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: isInProgress ? FontWeight.w700 : FontWeight.w600,
+                                      color: isLocked ? AppColors.slate500 : AppColors.slate900,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                StatusBadge.fromStatus(statusStr),
+                              ],
                             ),
+                            if (showDetails) ...[
+                              if (isInProgress) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  stageDesc,
+                                  style: const TextStyle(fontSize: 11.5, color: AppColors.slate600, height: 1.4),
+                                ),
+                              ],
+                              if (completedDate != null && completedDate.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.event_available_rounded, size: 12, color: AppColors.success),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        'Selesai pada: $completedDate',
+                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.success),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (studentNotes != null && studentNotes.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.slate50,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Icon(Icons.sticky_note_2_outlined, size: 13, color: AppColors.slate500),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          studentNotes,
+                                          style: const TextStyle(fontSize: 11, color: AppColors.slate700, height: 1.35),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -623,6 +621,48 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildStageNode({required bool isCompleted, required bool isInProgress}) {
+    if (isCompleted) {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: const BoxDecoration(
+          color: AppColors.success,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.check_rounded, size: 15, color: AppColors.white),
+      );
+    }
+    if (isInProgress) {
+      return Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.28),
+              blurRadius: 6,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: const Icon(Icons.sync_rounded, size: 15, color: AppColors.white),
+      );
+    }
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.slate300, width: 1.5),
+      ),
+      child: const Icon(Icons.lock_outline_rounded, size: 13, color: AppColors.slate400),
     );
   }
 

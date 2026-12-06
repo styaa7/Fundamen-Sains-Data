@@ -330,44 +330,75 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
               // Gauge Card
               AppCard(
                 backgroundColor: AppColors.white,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_thesis?.title != null) ...[
-                      Text(
-                        _thesis!.title,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate800),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Progres Kumulatif', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900)),
-                        Text('${overallPct.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        Expanded(
+                          child: Text(
+                            _thesis?.title ?? 'Progres Kumulatif',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.slate900,
+                              height: 1.35,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '${overallPct.toStringAsFixed(1)}%',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(999),
                       child: LinearProgressIndicator(
                         value: (overallPct / 100.0).clamp(0.0, 1.0),
-                        minHeight: 10,
+                        minHeight: 9,
                         backgroundColor: AppColors.slate100,
                         valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('$completedCount dari 8 Tahap Selesai', style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
+                        Expanded(
+                          child: Text(
+                            '$completedCount dari 8 Tahap Selesai',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.slate500,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 12,
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          color: AppColors.slate200,
+                        ),
                         Text(
-                          overallPct >= 100.0 ? 'Skripsi Selesai' : 'Sedang Berjalan: Tahap $currentStage',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                          overallPct >= 100.0
+                              ? 'Skripsi Selesai'
+                              : 'Sedang Berjalan: Tahap $currentStage',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ],
                     ),
@@ -379,7 +410,33 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
               // === CARD PREDIKSI ML (LINEAR & LOGISTIC REGRESSION) ===
               _buildMlPredictionsCard(),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
+
+              // Section Header: Roadmap 8 Tahap
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Roadmap 8 Tahap',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate900,
+                      ),
+                    ),
+                    Text(
+                      '8 Tahapan',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.slate500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
               // Timeline List
               ListView.builder(
@@ -390,93 +447,105 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                   final stage = stagesList[index];
                   final isLast = index == stagesList.length - 1;
                   final status = stage['status'] as String;
+                  final notes = (stage['notes'] as String?)?.trim();
+                  final isCompleted = status == 'COMPLETED';
+                  final isInProgress = status == 'IN_PROGRESS';
 
-                  Color iconColor = AppColors.slate300;
-                  IconData icon = Icons.radio_button_unchecked_rounded;
-
-                  if (status == 'COMPLETED') {
-                    iconColor = AppColors.success;
-                    icon = Icons.check_circle_rounded;
-                  } else if (status == 'IN_PROGRESS') {
-                    iconColor = AppColors.primary;
-                    icon = Icons.timelapse_rounded;
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Timeline Line & Icon
-                      Column(
-                        children: [
-                          Icon(icon, size: 24, color: iconColor),
-                          if (!isLast)
-                            Container(
-                              width: 2,
-                              height: 60,
-                              color: status == 'COMPLETED' ? AppColors.success.withValues(alpha: 0.4) : AppColors.slate200,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(width: 14),
-
-                      // Content Card
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 16.0),
-                          child: AppCard(
-                            onTap: () {
-                              final notes = stage['notes'] as String?;
-                              final msg = status == 'COMPLETED'
-                                  ? 'Tahap ini telah disetujui Dosen Pembimbing.'
-                                  : (status == 'IN_PROGRESS'
-                                      ? 'Tahap ini sedang berjalan. Tunggu persetujuan Dosen untuk beralih ke tahap berikutnya.'
-                                      : 'Tahap ini terkunci hingga tahap sebelumnya disetujui.');
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: AppColors.primary,
-                                  content: Text('$msg ${notes != null ? "\nCatatan: $notes" : ""}'),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Timeline Line & Node
+                        SizedBox(
+                          width: 28,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 10),
+                              _buildTimelineNode(status),
+                              if (!isLast)
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${stage['order']}. ${stage['name']}',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: status == 'NOT_STARTED' ? AppColors.slate400 : AppColors.slate900,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        status == 'COMPLETED'
-                                            ? 'Disetujui Dosen Pembimbing'
-                                            : (status == 'IN_PROGRESS' ? 'Memerlukan Persetujuan Dosen' : 'Terkunci'),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: status == 'COMPLETED'
-                                              ? AppColors.success
-                                              : (status == 'IN_PROGRESS' ? AppColors.primary : AppColors.slate400),
-                                        ),
-                                      ),
-                                    ],
+                                  child: Container(
+                                    width: 2,
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    color: isCompleted
+                                        ? AppColors.success.withValues(alpha: 0.45)
+                                        : AppColors.slate200,
                                   ),
                                 ),
-                                StatusBadge.fromStatus(status),
-                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Content Card
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                            child: AppCard(
+                              onTap: () {
+                                final msg = isCompleted
+                                    ? 'Tahap ini telah disetujui Dosen Pembimbing.'
+                                    : (isInProgress
+                                        ? 'Tahap ini sedang berjalan. Tunggu persetujuan Dosen untuk beralih ke tahap berikutnya.'
+                                        : 'Tahap ini terkunci hingga tahap sebelumnya disetujui.');
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: AppColors.primary,
+                                    content: Text(
+                                      '$msg ${notes != null && notes.isNotEmpty ? "\nCatatan: $notes" : ""}',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                              border: isInProgress
+                                  ? Border.all(
+                                      color: AppColors.primary.withValues(alpha: 0.55),
+                                      width: 1.5,
+                                    )
+                                  : null,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${stage['order']}. ${stage['name']}',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isInProgress ? FontWeight.w700 : FontWeight.w600,
+                                            color: status == 'NOT_STARTED'
+                                                ? AppColors.slate500
+                                                : AppColors.slate900,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      StatusBadge.fromStatus(status),
+                                    ],
+                                  ),
+                                  if (isInProgress) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      (notes != null && notes.isNotEmpty)
+                                          ? notes
+                                          : 'Menunggu persetujuan Dosen Pembimbing untuk lanjut ke tahap berikutnya.',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.slate600,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   );
                 },
               ),
@@ -487,6 +556,48 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
     );
   }
 
+  Widget _buildTimelineNode(String status) {
+    if (status == 'COMPLETED') {
+      return Container(
+        width: 24,
+        height: 24,
+        decoration: const BoxDecoration(
+          color: AppColors.success,
+          shape: BoxShape.circle,
+        ),
+        child: const Icon(Icons.check_rounded, size: 15, color: AppColors.white),
+      );
+    }
+    if (status == 'IN_PROGRESS') {
+      return Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.28),
+              blurRadius: 6,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: const Icon(Icons.sync_rounded, size: 15, color: AppColors.white),
+      );
+    }
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.slate300, width: 1.5),
+      ),
+      child: const Icon(Icons.lock_outline_rounded, size: 13, color: AppColors.slate400),
+    );
+  }
+
   // ===========================================================================
   // ML Prediction Cards (Linear Regression & Logistic Regression)
   // ===========================================================================
@@ -494,22 +605,8 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   Widget _buildMlPredictionsCard() {
     final hasData = _completionPrediction != null && _ontimePrediction != null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: hasData ? const Color(0xFF818CF8) : AppColors.border,
-          width: hasData ? 1.5 : 1,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(79, 70, 229, 0.05),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppCard(
+      backgroundColor: AppColors.white,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,15 +615,15 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
-                  Icons.insights_rounded,
-                  color: Color(0xFF4F46E5),
-                  size: 20,
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.accent,
+                  size: 19,
                 ),
               ),
               const SizedBox(width: 12),
@@ -542,11 +639,13 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                         color: AppColors.slate900,
                       ),
                     ),
+                    SizedBox(height: 2),
                     Text(
                       'Prediksi waktu (Linear Reg.) & risiko keterlambatan (Logistic Reg.)',
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.slate500,
+                        height: 1.3,
                       ),
                     ),
                   ],
@@ -621,25 +720,24 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
             ),
           ],
 
-          // Predictions Content
+          // Predictions Content (Side-by-side panels matching Stitch layout)
           if (hasData) ...[
             const SizedBox(height: 14),
-
-            // 1. LINEAR REGRESSION CARD
-            _buildLinearRegressionCard(_completionPrediction!),
-
-            const SizedBox(height: 12),
-
-            // 2. LOGISTIC REGRESSION CARD
-            _buildLogisticRegressionCard(_ontimePrediction!),
-
-            const SizedBox(height: 12),
-
-            // Summary Stats Pill
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _buildEstimatedCompletionPanel(_completionPrediction!)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildOntimeRiskPanel(_ontimePrediction!)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.slate50,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.slate200),
               ),
@@ -647,12 +745,12 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _buildStatItem('Durasi Skripsi', '$_daysSinceStart Hari'),
-                  Container(width: 1, height: 24, color: AppColors.slate200),
+                  Container(width: 1, height: 22, color: AppColors.slate200),
                   _buildStatItem('Total Konsultasi', '$_totalConsultations Kali'),
-                  Container(width: 1, height: 24, color: AppColors.slate200),
+                  Container(width: 1, height: 22, color: AppColors.slate200),
                   _buildStatItem(
                     'Penyelesaian',
-                    '${_thesis?.overallProgressPercentage.toStringAsFixed(0)}%',
+                    '${(_thesis?.overallProgressPercentage ?? 0).toStringAsFixed(0)}%',
                   ),
                 ],
               ),
@@ -679,231 +777,142 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
     );
   }
 
-  Widget _buildLinearRegressionCard(CompletionTimePrediction pred) {
+  Widget _buildEstimatedCompletionPanel(CompletionTimePrediction pred) {
     final days = pred.predictedDays.round();
     final weeks = pred.predictedWeeks.toStringAsFixed(1);
     final targetDate = DateTime.now().add(Duration(days: days));
-    final months = [
+    const months = [
       '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
     ];
     final formattedTarget = '${targetDate.day} ${months[targetDate.month]} ${targetDate.year}';
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.slate50,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFC7D2FE)),
+        border: Border.all(color: AppColors.slate200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
+          const Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'LINEAR REGRESSION',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.calendar_today_rounded, size: 13, color: AppColors.slate500),
+              SizedBox(width: 6),
+              Expanded(
                 child: Text(
-                  'Estimasi Waktu Kelulusan',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.slate800),
+                  'Estimasi Selesai',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.slate500),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFC7D2FE)),
+          const SizedBox(height: 10),
+          Text(
+            '$days Hari',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.slate900,
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.timer_outlined, color: Color(0xFF4F46E5), size: 28),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$days Hari Lagi (~$weeks Minggu)',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF3730A3),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Estimasi Tanggal Selesai: $formattedTarget',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF4338CA)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Target: $formattedTarget (~$weeks mg)',
+            style: const TextStyle(fontSize: 11, color: AppColors.slate500),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLogisticRegressionCard(OntimeRiskPrediction risk) {
+  Widget _buildOntimeRiskPanel(OntimeRiskPrediction risk) {
     Color riskColor;
     Color riskBg;
     IconData riskIcon;
 
     switch (risk.riskLevel.toUpperCase()) {
       case 'HIGH':
-        riskColor = const Color(0xFFDC2626);
-        riskBg = const Color(0xFFFEF2F2);
+        riskColor = AppColors.danger;
+        riskBg = AppColors.dangerLight;
         riskIcon = Icons.warning_rounded;
         break;
       case 'MEDIUM':
-        riskColor = const Color(0xFFD97706);
-        riskBg = const Color(0xFFFFFBEB);
+        riskColor = AppColors.warning;
+        riskBg = AppColors.warningLight;
         riskIcon = Icons.error_outline_rounded;
         break;
       case 'LOW':
       default:
-        riskColor = const Color(0xFF059669);
-        riskBg = const Color(0xFFECFDF5);
-        riskIcon = Icons.check_circle_rounded;
+        riskColor = AppColors.success;
+        riskBg = AppColors.successLight;
+        riskIcon = Icons.check_circle_outline_rounded;
         break;
     }
 
-    final pOnTime = (risk.probabilityOnTime * 100).toStringAsFixed(1);
-    final pLate = (risk.probabilityLate * 100).toStringAsFixed(1);
+    final pOnTime = (risk.probabilityOnTime * 100).toStringAsFixed(0);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.slate50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.slate200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
+          const Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0284C7),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'LOGISTIC REGRESSION',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.speed_rounded, size: 14, color: AppColors.slate500),
+              SizedBox(width: 6),
+              Expanded(
                 child: Text(
-                  'Prediksi Risiko Keterlambatan',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.slate800),
+                  'Tepat Waktu',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.slate500),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Text(
+            '$pOnTime%',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.slate900,
+            ),
+          ),
+          const SizedBox(height: 4),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: riskBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: riskColor.withValues(alpha: 0.3)),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(riskIcon, color: riskColor, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        risk.riskLabel,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: riskColor,
-                        ),
-                      ),
-                      Text(
-                        risk.prediction == 'ON_TIME'
-                            ? 'Peluang selesai tepat waktu: $pOnTime%'
-                            : 'Peluang mengalami keterlambatan: $pLate%',
-                        style: TextStyle(fontSize: 11, color: riskColor.withValues(alpha: 0.9)),
-                      ),
-                    ],
+                Icon(riskIcon, size: 12, color: riskColor),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    risk.riskLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: riskColor,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Tepat Waktu', style: TextStyle(fontSize: 11, color: Color(0xFF047857))),
-                      Text('$pOnTime%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF047857))),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFECACA)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Terlambat', style: TextStyle(fontSize: 11, color: Color(0xFFB91C1C))),
-                      Text('$pLate%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB91C1C))),
-                    ],
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),

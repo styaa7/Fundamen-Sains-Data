@@ -18,6 +18,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  String? _selectedDemoRole;
 
   @override
   void dispose() {
@@ -112,7 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.dangerLight,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.danger.withOpacity(0.3)),
+                          border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
@@ -132,9 +134,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                     // Quick Role Selector for Easy Testing
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.slate100,
+                        color: AppColors.slate50,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.border),
                       ),
@@ -145,53 +147,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             children: [
                               Icon(Icons.touch_app_outlined, size: 16, color: AppColors.primary),
                               SizedBox(width: 6),
-                              Text('Pilih Akun Demo (1-Tap):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.slate700)),
+                              Text(
+                                'Pilih Akun Demo (1-Tap):',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.slate700),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
-                              Expanded(
-                                child: ActionChip(
-                                  label: const Text('👤 Mahasiswa', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  backgroundColor: AppColors.white,
-                                  onPressed: () {
-                                    _emailController.text = 'mahasiswa@kampus.ac.id';
-                                    _passwordController.text = 'password123';
-                                    setState(() {});
-                                  },
-                                ),
+                              _buildDemoRoleChip(
+                                roleKey: 'mahasiswa',
+                                label: 'Mahasiswa',
+                                icon: Icons.person_outline_rounded,
+                                email: 'mahasiswa@kampus.ac.id',
                               ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: ActionChip(
-                                  label: const Text('👨‍🏫 Dosen', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  backgroundColor: AppColors.white,
-                                  onPressed: () {
-                                    _emailController.text = 'dosen@kampus.ac.id';
-                                    _passwordController.text = 'password123';
-                                    setState(() {});
-                                  },
-                                ),
+                              const SizedBox(width: 8),
+                              _buildDemoRoleChip(
+                                roleKey: 'dosen',
+                                label: 'Dosen',
+                                icon: Icons.school_outlined,
+                                email: 'dosen@kampus.ac.id',
                               ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: ActionChip(
-                                  label: const Text('⚙️ Admin', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  backgroundColor: AppColors.white,
-                                  onPressed: () {
-                                    _emailController.text = 'admin@kampus.ac.id';
-                                    _passwordController.text = 'password123';
-                                    setState(() {});
-                                  },
-                                ),
+                              const SizedBox(width: 8),
+                              _buildDemoRoleChip(
+                                roleKey: 'admin',
+                                label: 'Admin',
+                                icon: Icons.admin_panel_settings_outlined,
+                                email: 'admin@kampus.ac.id',
                               ),
                             ],
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
 
                     AppTextField(
                       label: 'Email Kampus',
@@ -210,8 +200,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       label: 'Kata Sandi',
                       hint: '••••••••',
                       controller: _passwordController,
-                      obscureText: true,
+                      obscureText: _obscurePassword,
                       prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.slate400),
+                      suffixIcon: IconButton(
+                        tooltip: _obscurePassword ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          size: 20,
+                          color: AppColors.slate400,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      ),
                       validator: (val) {
                         if (val == null || val.isEmpty) return 'Kata sandi wajib diisi';
                         if (val.length < 6) return 'Minimal 6 karakter';
@@ -226,7 +225,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       isFullWidth: true,
                     ),
                     const SizedBox(height: 24),
-                    Center(
+                    const Center(
                       child: Text(
                         'Akses multi-role (Mahasiswa, Dosen, Admin) diverifikasi otomatis oleh sistem.',
                         style: TextStyle(
@@ -240,6 +239,58 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDemoRoleChip({
+    required String roleKey,
+    required String label,
+    required IconData icon,
+    required String email,
+  }) {
+    final isSelected = _selectedDemoRole == roleKey;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          _emailController.text = email;
+          _passwordController.text = 'password123';
+          setState(() => _selectedDemoRole = roleKey);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primaryLight : AppColors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: isSelected ? AppColors.primary : AppColors.slate600,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? AppColors.primary : AppColors.slate800,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

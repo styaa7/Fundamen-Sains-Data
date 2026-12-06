@@ -329,20 +329,17 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                               ),
                                               const SizedBox(width: 6),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                                                 decoration: BoxDecoration(
-                                                  color: isStudent ? const Color(0xFFEEF2FF) : const Color(0xFFF0FDF4),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(
-                                                    color: isStudent ? const Color(0xFFC7D2FE) : const Color(0xFFBBF7D0),
-                                                  ),
+                                                  color: isStudent ? AppColors.primaryLight : AppColors.accentLight,
+                                                  borderRadius: BorderRadius.circular(20),
                                                 ),
                                                 child: Text(
                                                   isStudent ? 'Mahasiswa' : 'Dosen',
                                                   style: TextStyle(
-                                                    fontSize: 10,
+                                                    fontSize: 10.5,
                                                     fontWeight: FontWeight.w600,
-                                                    color: isStudent ? AppColors.primary : AppColors.success,
+                                                    color: isStudent ? AppColors.primary : AppColors.accent,
                                                   ),
                                                 ),
                                               ),
@@ -351,8 +348,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                           const SizedBox(height: 4),
                                           Text(
                                             '${isStudent ? 'NIM' : 'NIDN'}: $idNum • $email',
-                                            style: const TextStyle(fontSize: 11, color: AppColors.slate500),
-                                            maxLines: 1,
+                                            style: const TextStyle(fontSize: 11.5, color: AppColors.slate500, height: 1.35),
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
@@ -413,8 +410,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.slate100,
+          color: isSelected ? AppColors.primary : AppColors.white,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
         ),
         child: Text(
           label,

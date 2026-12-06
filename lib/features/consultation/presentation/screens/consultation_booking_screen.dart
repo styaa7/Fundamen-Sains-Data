@@ -217,17 +217,18 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.dangerLight,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.danger.withOpacity(0.3)),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Icon(Icons.warning_amber_rounded, size: 20, color: AppColors.danger),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(fontSize: 12, color: AppColors.danger),
+                          style: const TextStyle(fontSize: 12, color: AppColors.danger, height: 1.35),
                         ),
                       ),
                     ],
@@ -257,6 +258,7 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                               child: Text(
                                 lec['full_name'] as String? ?? 'Dosen Pembimbing',
                                 style: const TextStyle(fontSize: 14, color: AppColors.slate900),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             );
                           }).toList()
@@ -374,6 +376,7 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
 
               AppButton(
                 label: 'Kirim Permintaan Konsultasi',
+                icon: Icons.send_rounded,
                 onPressed: _handleBooking,
                 isLoading: _isLoading,
                 isFullWidth: true,

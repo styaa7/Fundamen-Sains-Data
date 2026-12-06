@@ -13,4 +13,11 @@ class Env {
 
   static const String appName = 'SkripsiFlow';
   static const String appTagline = 'SaaS Bimbingan Skripsi Terstruktur';
+
+  /// Override saat build/run di HP fisik, misalnya:
+  /// flutter run --dart-define=ML_API_URL=http://192.168.1.10:8000
+  static const String mlApiUrl = String.fromEnvironment(
+    'ML_API_URL',
+    defaultValue: '',
+  );
 }

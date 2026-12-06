@@ -123,35 +123,38 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Summary Statistics Row
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildSummaryCard(
-                      label: 'Total Mahasiswa',
-                      value: '${_theses.length}',
-                      icon: Icons.people_outline_rounded,
-                      color: AppColors.primary,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _buildSummaryCard(
+                        label: 'Total Mahasiswa',
+                        value: '${_theses.length}',
+                        icon: Icons.people_outline_rounded,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildSummaryCard(
-                      label: 'Sedang Berjalan',
-                      value: '$activeCount',
-                      icon: Icons.timelapse_rounded,
-                      color: AppColors.warning,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildSummaryCard(
+                        label: 'Sedang Berjalan',
+                        value: '$activeCount',
+                        icon: Icons.timelapse_rounded,
+                        color: AppColors.warning,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildSummaryCard(
-                      label: 'Lulus / Selesai',
-                      value: '$completedCount',
-                      icon: Icons.verified_rounded,
-                      color: AppColors.success,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildSummaryCard(
+                        label: 'Lulus / Selesai',
+                        value: '$completedCount',
+                        icon: Icons.verified_rounded,
+                        color: AppColors.success,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -303,27 +306,27 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: isCompleted
-                                      ? const Color(0xFFECFDF5)
-                                      : const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isCompleted
-                                        ? const Color(0xFFA7F3D0)
-                                        : const Color(0xFFFDE68A),
-                                  ),
+                                  color: isCompleted ? AppColors.successLight : AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: Text(
-                                  isCompleted ? 'Selesai' : 'Tahap $currentStage / 8',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isCompleted
-                                        ? const Color(0xFF065F46)
-                                        : const Color(0xFF92400E),
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (isCompleted) ...[
+                                      const Icon(Icons.check_circle_outline_rounded, size: 12, color: AppColors.success),
+                                      const SizedBox(width: 4),
+                                    ],
+                                    Text(
+                                      isCompleted ? 'Selesai' : 'Tahap $currentStage / 8',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: isCompleted ? AppColors.success : AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -365,26 +368,37 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.route_outlined, size: 14, color: AppColors.primary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Roadmap: $stageName',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primary,
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.route_outlined,
+                                      size: 14,
+                                      color: isCompleted ? AppColors.success : AppColors.primary,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        'Roadmap: $stageName',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: isCompleted ? AppColors.slate700 : AppColors.primary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 '${(progress * 100).toInt()}%',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.slate700,
+                                  color: isCompleted ? AppColors.success : AppColors.primary,
                                 ),
                               ),
                             ],
@@ -405,7 +419,7 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
 
                           // Action Link
                           const Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 'Pantau Topik & Roadmap',
@@ -415,8 +429,7 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
                                   color: AppColors.primary,
                                 ),
                               ),
-                              SizedBox(width: 4),
-                              Icon(Icons.arrow_forward_ios_rounded, size: 11, color: AppColors.primary),
+                              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                             ],
                           ),
                         ],
@@ -438,22 +451,35 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
     required Color color,
   }) {
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.slate900),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: color),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 10, color: AppColors.slate500),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.slate900),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 10.5, color: AppColors.slate500, fontWeight: FontWeight.w500),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ],
       ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import '../../app/config/env.dart';
 
 final mlApiServiceProvider = Provider<MlApiService>((ref) {
   final service = MlApiService();
@@ -15,6 +16,7 @@ final mlApiServiceProvider = Provider<MlApiService>((ref) {
 /// Change [baseUrl] in production deployment.
 class MlApiService {
   static String get _defaultBaseUrl {
+    if (Env.mlApiUrl.isNotEmpty) return Env.mlApiUrl;
     if (kIsWeb) return 'http://localhost:8000';
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';

@@ -2,12 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  IconData _roleIcon(UserRole? role) {
+    switch (role) {
+      case UserRole.dosen:
+        return Icons.badge_outlined;
+      case UserRole.admin:
+        return Icons.admin_panel_settings_outlined;
+      case UserRole.mahasiswa:
+      default:
+        return Icons.school_outlined;
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,14 +61,21 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                       decoration: BoxDecoration(
                         color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(
-                        user?.role.displayName ?? 'Mahasiswa',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_roleIcon(user?.role), size: 13, color: AppColors.primary),
+                          const SizedBox(width: 5),
+                          Text(
+                            user?.role.displayName ?? 'Mahasiswa',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.primary),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -66,14 +86,15 @@ class ProfileScreen extends ConsumerWidget {
 
             // Profile Details
             AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(
                 children: [
                   _ProfileItem(label: 'Nomor Induk (NIM/NIDN)', value: user?.identifierNumber ?? '-'),
-                  const Divider(height: 1),
+                  const Divider(height: 1, color: AppColors.slate100),
                   _ProfileItem(label: 'Fakultas', value: user?.faculty ?? 'Ilmu Komputer'),
-                  const Divider(height: 1),
+                  const Divider(height: 1, color: AppColors.slate100),
                   _ProfileItem(label: 'Program Studi', value: user?.studyProgram ?? 'Teknik Informatika'),
-                  const Divider(height: 1),
+                  const Divider(height: 1, color: AppColors.slate100),
                   _ProfileItem(label: 'Nomor WhatsApp', value: user?.phoneNumber ?? '0812-3456-7890'),
                 ],
               ),
@@ -87,12 +108,20 @@ class ProfileScreen extends ConsumerWidget {
                 final confirm = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Konfirmasi Keluar'),
-                    content: const Text('Apakah Anda yakin ingin keluar dari aplikasi SkripsiFlow?'),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    title: const Text('Konfirmasi Keluar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    content: const Text(
+                      'Apakah Anda yakin ingin keluar dari aplikasi SkripsiFlow?',
+                      style: TextStyle(fontSize: 13, color: AppColors.slate600),
+                    ),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.danger,
+                          foregroundColor: AppColors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text('Keluar'),
                       ),
@@ -125,12 +154,19 @@ class _ProfileItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: const EdgeInsets.symmetric(vertical: 14.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate800)),
+          Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.slate500)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate900),
+            ),
+          ),
         ],
       ),
     );

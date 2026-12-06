@@ -464,7 +464,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 decoration: BoxDecoration(
                   border: Border.all(color: AppColors.border),
                   borderRadius: BorderRadius.circular(12),
-                  color: AppColors.slate50,
+                  color: AppColors.white,
                 ),
                 child: _isLoadingLecturers
                     ? const Padding(
@@ -559,9 +559,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 children: [
                   Expanded(
                     child: AppButton(
-                      label: _isEditing ? 'Simpan Draf' : 'Simpan Draf',
+                      label: 'Simpan Draf',
                       onPressed: () => _submitTopic(TopicStatus.draft),
                       type: ButtonType.outline,
+                      isFullWidth: true,
                       isLoading: _isSubmitting,
                     ),
                   ),
@@ -571,6 +572,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                       label: _isEditing ? 'Ajukan Sekarang' : 'Submit Pengajuan',
                       onPressed: () => _submitTopic(TopicStatus.submitted),
                       type: ButtonType.primary,
+                      isFullWidth: true,
                       isLoading: _isSubmitting,
                     ),
                   ),
@@ -614,14 +616,14 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
-                  Icons.auto_awesome,
-                  color: Color(0xFF4F46E5),
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.accent,
                   size: 20,
                 ),
               ),
@@ -655,9 +657,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             label: _isAnalyzingAi
                 ? 'Menganalisis dengan AI...'
                 : (hasResults ? 'Analisis Ulang dengan AI' : 'Cek Kualitas & Kategori AI'),
-            icon: Icons.psychology_rounded,
+            icon: hasResults ? Icons.refresh_rounded : Icons.psychology_rounded,
             onPressed: _isAnalyzingAi ? null : _analyzeTopicWithAi,
-            type: hasResults ? ButtonType.outline : ButtonType.primary,
+            type: hasResults ? ButtonType.secondary : ButtonType.primary,
+            isFullWidth: true,
             isLoading: _isAnalyzingAi,
           ),
           if (_aiAnalysisError != null) ...[
@@ -864,7 +867,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: AppColors.slate50,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.slate200),
                 ),
                 child: Row(
@@ -875,21 +878,30 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                       child: Text(
                         lec,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     InkWell(
                       onTap: () => _selectRecommendedLecturer(lec),
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEEF2FF),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFC7D2FE)),
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
                         ),
-                        child: const Text(
-                          'Pilih Dosen',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.person_add_alt_1_rounded, size: 13, color: AppColors.primary),
+                            SizedBox(width: 4),
+                            Text(
+                              'Terapkan',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                            ),
+                          ],
                         ),
                       ),
                     ),
