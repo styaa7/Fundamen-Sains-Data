@@ -6,8 +6,8 @@ Mengklasifikasikan topik skripsi ke dalam kategori bidang penelitian
 """
 
 import os
+from typing import Any, cast
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.svm import SVC
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -76,16 +76,19 @@ def train(data_path: str) -> dict:
 
     y_pred = pipeline.predict(X_test)
     cm = confusion_matrix(y_test, y_pred, labels=CATEGORIES)
-    report = classification_report(y_test, y_pred, output_dict=True)
+    report = cast(
+        dict[str, Any],
+        classification_report(y_test, y_pred, output_dict=True),
+    )
 
     metrics = {
-        "accuracy": round(accuracy_score(y_test, y_pred), 4),
+        "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
         "confusion_matrix": cm.tolist(),
         "per_class": {
             label: {
-                "precision": round(report[label]["precision"], 4),
-                "recall": round(report[label]["recall"], 4),
-                "f1_score": round(report[label]["f1-score"], 4),
+                "precision": round(float(report[label]["precision"]), 4),
+                "recall": round(float(report[label]["recall"]), 4),
+                "f1_score": round(float(report[label]["f1-score"]), 4),
             }
             for label in CATEGORIES
             if label in report
@@ -117,12 +120,12 @@ def predict(text_fields: dict) -> dict:
         f"{text_fields.get('methodology', '')}"
     )
 
-    prediction = pipeline.predict([combined])[0]
+    prediction = str(pipeline.predict([combined])[0])
     probabilities = pipeline.predict_proba([combined])[0]
     classes = pipeline.classes_
 
     prob_dict = {
-        cls: round(prob, 4) for cls, prob in zip(classes, probabilities)
+        str(cls): round(float(prob), 4) for cls, prob in zip(classes, probabilities)
     }
 
     # Sort probabilities descending
@@ -131,7 +134,7 @@ def predict(text_fields: dict) -> dict:
 
     return {
         "predicted_category": prediction,
-        "confidence": round(max(probabilities), 4),
+        "confidence": round(float(max(prob_dict.values(), default=0.0)), 4),
         "probabilities": prob_dict,
         "top_3_categories": [{"category": cat, "probability": prob} for cat, prob in top_3],
         "recommended_lecturers": LECTURER_RECOMMENDATIONS.get(prediction, []),

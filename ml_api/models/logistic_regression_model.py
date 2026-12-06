@@ -7,7 +7,6 @@ tepat waktu (on_time=1) atau terlambat (on_time=0).
 
 import os
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -16,7 +15,6 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     f1_score,
-    classification_report,
     confusion_matrix,
 )
 from sklearn.preprocessing import StandardScaler
@@ -68,18 +66,18 @@ def train(data_path: str) -> dict:
 
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
     metrics = {
-        "accuracy": round(accuracy_score(y_test, y_pred), 4),
-        "precision": round(precision_score(y_test, y_pred, zero_division=0), 4),
-        "recall": round(recall_score(y_test, y_pred, zero_division=0), 4),
-        "f1_score": round(f1_score(y_test, y_pred, zero_division=0), 4),
+        "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
+        "precision": round(float(precision_score(y_test, y_pred, zero_division=0)), 4),
+        "recall": round(float(recall_score(y_test, y_pred, zero_division=0)), 4),
+        "f1_score": round(float(f1_score(y_test, y_pred, zero_division=0)), 4),
         "late_recall": round(
-            recall_score(y_test, y_pred, pos_label=0, zero_division=0), 4
+            float(recall_score(y_test, y_pred, pos_label=0, zero_division=0)), 4
         ),
         "late_precision": round(
-            precision_score(y_test, y_pred, pos_label=0, zero_division=0), 4
+            float(precision_score(y_test, y_pred, pos_label=0, zero_division=0)), 4
         ),
         "late_f1_score": round(
-            f1_score(y_test, y_pred, pos_label=0, zero_division=0), 4
+            float(f1_score(y_test, y_pred, pos_label=0, zero_division=0)), 4
         ),
         "class_weight": "balanced",
         "class_distribution": {
@@ -124,13 +122,16 @@ def predict(features: dict) -> dict:
     normalized = dict(features)
     normalized.setdefault("avg_lecturer_turnaround_days", 5.0)
 
-    X = pd.DataFrame([[normalized[col] for col in FEATURE_COLUMNS]], columns=FEATURE_COLUMNS)
+    X = pd.DataFrame(
+        [[normalized[col] for col in FEATURE_COLUMNS]],
+        columns=pd.Index(FEATURE_COLUMNS),
+    )
     X_scaled = scaler.transform(X)
     prediction = model.predict(X_scaled)[0]
     probabilities = model.predict_proba(X_scaled)[0]
 
-    prob_on_time = round(probabilities[1], 4)
-    prob_late = round(probabilities[0], 4)
+    prob_on_time = round(float(probabilities[1]), 4)
+    prob_late = round(float(probabilities[0]), 4)
 
     # Risk level classification
     if prob_late >= 0.7:

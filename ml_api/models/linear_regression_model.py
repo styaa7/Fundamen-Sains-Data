@@ -53,14 +53,14 @@ def train(data_path: str) -> dict:
     # Evaluate
     y_pred = model.predict(X_test_scaled)
     metrics = {
-        "mae": round(mean_absolute_error(y_test, y_pred), 2),
-        "rmse": round(np.sqrt(mean_squared_error(y_test, y_pred)), 2),
-        "r2_score": round(r2_score(y_test, y_pred), 4),
+        "mae": round(float(mean_absolute_error(y_test, y_pred)), 2),
+        "rmse": round(float(np.sqrt(mean_squared_error(y_test, y_pred))), 2),
+        "r2_score": round(float(r2_score(y_test, y_pred)), 4),
         "coefficients": {
-            col: round(coef, 4)
+            col: round(float(coef), 4)
             for col, coef in zip(FEATURE_COLUMNS, model.coef_)
         },
-        "intercept": round(model.intercept_, 4),
+        "intercept": round(float(model.intercept_), 4),
     }
 
     # Save
@@ -86,11 +86,11 @@ def predict(features: dict) -> dict:
 
     X = np.array([[features[col] for col in FEATURE_COLUMNS]])
     X_scaled = scaler.transform(X)
-    prediction = model.predict(X_scaled)[0]
+    prediction = float(model.predict(X_scaled)[0])
 
     return {
-        "predicted_days_to_complete": round(max(0, prediction), 1),
-        "predicted_weeks": round(max(0, prediction) / 7, 1),
+        "predicted_days_to_complete": round(max(0.0, prediction), 1),
+        "predicted_weeks": round(max(0.0, prediction) / 7, 1),
         "model": "Linear Regression",
         "features_used": FEATURE_COLUMNS,
         "input_values": features,
