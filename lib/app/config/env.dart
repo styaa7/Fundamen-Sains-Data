@@ -18,6 +18,6 @@ class Env {
   /// flutter run --dart-define=ML_API_URL=http://192.168.1.10:8000
   static const String mlApiUrl = String.fromEnvironment(
     'ML_API_URL',
-    defaultValue: '',
+    defaultValue: 'https://skripsiflow-ml-api.onrender.com',
   );
 }
