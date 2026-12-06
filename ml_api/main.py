@@ -83,6 +83,12 @@ class OntimeRiskRequest(BaseModel):
     consultation_frequency: float = Field(..., ge=0, description="Frekuensi konsultasi per bulan")
     revision_count: int = Field(..., ge=0, description="Jumlah revisi topik")
     stage_completion_rate: float = Field(..., ge=0, description="Rasio stage selesai vs expected")
+    avg_lecturer_turnaround_days: float = Field(
+        5.0,
+        ge=0,
+        le=60,
+        description="Rata-rata waktu tunggu umpan balik dosen (hari)",
+    )
 
     model_config = {
         "json_schema_extra": {
@@ -94,6 +100,7 @@ class OntimeRiskRequest(BaseModel):
                     "consultation_frequency": 1.5,
                     "revision_count": 2,
                     "stage_completion_rate": 0.8,
+                    "avg_lecturer_turnaround_days": 5.0,
                 }
             ]
         }

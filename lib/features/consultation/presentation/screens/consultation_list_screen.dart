@@ -110,6 +110,28 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
   Future<void> _completeWithNotes(String id) async {
     final noteController = TextEditingController();
     final actionItemsController = TextEditingController();
+    const quickNoteTemplates = <Map<String, String>>[
+      {
+        'label': 'Lanjut Tahap Berikutnya',
+        'note': 'Progres sudah sesuai arahan, lanjutkan ke tahapan pengerjaan berikutnya.',
+        'action': 'Siapkan draf progres untuk pertemuan berikutnya.',
+      },
+      {
+        'label': 'Revisi Bab I–III',
+        'note': 'Perlu penajaman rumusan masalah, batasan penelitian, dan alur metodologi.',
+        'action': 'Perbaiki Bab I–III dan unggah ulang sebelum konsultasi lanjutan.',
+      },
+      {
+        'label': 'Lengkapi Referensi',
+        'note': 'Tambahkan sitasi jurnal relevan 5 tahun terakhir dan rapikan daftar pustaka.',
+        'action': 'Tambahkan minimal 5 referensi jurnal terbaru.',
+      },
+      {
+        'label': 'Perbaiki Evaluasi/Data',
+        'note': 'Lengkapi pengujian model/sistem dan jelaskan metrik evaluasinya.',
+        'action': 'Sertakan tabel hasil eksperimen dan analisis confusion matrix.',
+      },
+    ];
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -118,7 +140,44 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'Template Catatan Cepat (1-Tap):',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: quickNoteTemplates.map((tpl) {
+                  return ActionChip(
+                    label: Text(
+                      tpl['label']!,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    backgroundColor: AppColors.primaryLight,
+                    side: BorderSide(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                    ),
+                    onPressed: () {
+                      final note = tpl['note']!;
+                      final action = tpl['action']!;
+                      final curNote = noteController.text.trim();
+                      noteController.text =
+                          curNote.isEmpty ? note : '$curNote\n• $note';
+                      final curAction = actionItemsController.text.trim();
+                      actionItemsController.text =
+                          curAction.isEmpty ? action : '$curAction\n• $action';
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: noteController,
                 maxLines: 3,

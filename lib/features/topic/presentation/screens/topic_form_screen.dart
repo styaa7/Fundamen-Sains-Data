@@ -254,44 +254,49 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
   Future<void> _submitTopic(TopicStatus targetStatus) async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Peringatan jika model Naive Bayes memprediksi REJECTED saat submit resmi
+    // Peringatan advisory bila input belum memadai / borderline saat submit resmi
     if (targetStatus == TopicStatus.submitted &&
         _qualityPrediction != null &&
-        _qualityPrediction!.predictedStatus == 'REJECTED') {
+        (_qualityPrediction!.isSpamOrInvalid ||
+            _qualityPrediction!.predictedStatus == 'REJECTED')) {
+      final isSpam = _qualityPrediction!.isSpamOrInvalid;
       final shouldProceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: AppColors.danger),
-              SizedBox(width: 8),
+              Icon(
+                isSpam ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded,
+                color: isSpam ? AppColors.danger : AppColors.warning,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Peringatan Kualitas Topik',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  isSpam ? 'Input Topik Belum Memadai' : 'Saran Perbaikan AI (Advisory)',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
           content: Text(
-            'Model Naive Bayes memprediksi usulan topik ini berpotensi DITOLAK (REJECTED) dengan catatan:\n\n'
+            '${isSpam ? 'Pemeriksaan awal mendeteksi input belum lengkap:' : 'Catatan pra-evaluasi AI (bukan penolakan resmi):'}\n\n'
             '${_qualityPrediction!.feedback}\n\n'
-            'Apakah Anda ingin tetap mengirimkan pengajuan sekarang atau menyempurnakan usulan topik terlebih dahulu?',
+            'Anda tetap dapat mengirimkan usulan ini agar ditinjau langsung oleh dosen pembimbing, atau menyempurnakannya terlebih dahulu.',
             style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.slate700),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Perbaiki Dulu'),
+              child: const Text('Sempurnakan Dulu'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.danger,
+                backgroundColor: isSpam ? AppColors.danger : AppColors.primary,
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Tetap Ajukan'),
+              child: const Text('Ajukan ke Dosen'),
             ),
           ],
         ),
@@ -926,19 +931,25 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         statusColor = const Color(0xFF059669);
         statusBg = const Color(0xFFECFDF5);
         statusIcon = Icons.check_circle_rounded;
-        statusLabel = 'Layak Diterima (Approved)';
+        statusLabel = 'Layak Diajukan (Approved)';
         break;
       case 'REVISION':
         statusColor = const Color(0xFFD97706);
         statusBg = const Color(0xFFFFFBEB);
-        statusIcon = Icons.warning_amber_rounded;
-        statusLabel = 'Perlu Revisi (Revision)';
+        statusIcon = Icons.lightbulb_outline_rounded;
+        statusLabel = 'Saran Perbaikan (Advisory)';
+        break;
+      case 'NEEDS_LECTURER_REVIEW':
+        statusColor = AppColors.primary;
+        statusBg = AppColors.primaryLight;
+        statusIcon = Icons.rate_review_outlined;
+        statusLabel = 'Perlu Tinjauan Dosen (Borderline)';
         break;
       default:
         statusColor = const Color(0xFFDC2626);
         statusBg = const Color(0xFFFEF2F2);
-        statusIcon = Icons.cancel_rounded;
-        statusLabel = 'Berisiko Ditolak (Rejected)';
+        statusIcon = Icons.warning_amber_rounded;
+        statusLabel = 'Input Belum Memadai';
     }
 
     final pApproved = (qual.probabilities['APPROVED'] ?? 0.0) * 100;

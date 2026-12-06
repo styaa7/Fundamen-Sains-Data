@@ -940,7 +940,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
             ),
             const SizedBox(height: 10),
           ],
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               OutlinedButton.icon(
                 onPressed: () => _showCardPreviewDialog(req),
@@ -959,7 +962,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
                   ),
                 ),
               ),
-              const Spacer(),
               if (isPending) ...[
                 TextButton(
                   onPressed: () => _showRejectRequestDialog(req),
@@ -971,7 +973,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ),
-                const SizedBox(width: 6),
                 ElevatedButton(
                   onPressed: (req.identifierExistsInProfiles ||
                           req.emailExistsInProfiles)
@@ -994,6 +995,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
                   ),
                 ),
               ],
+              IconButton(
+                tooltip: 'Hapus permanen akun & pengajuan ini',
+                onPressed: () => _confirmDeleteUser({
+                  'id': req.userId,
+                  'full_name': req.fullName,
+                  'email': req.email,
+                }),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: AppColors.danger,
+                ),
+              ),
             ],
           ),
         ],

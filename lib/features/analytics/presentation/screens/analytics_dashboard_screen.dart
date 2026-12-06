@@ -194,6 +194,7 @@ class _OntimeRiskTabState extends State<_OntimeRiskTab> {
   double _consultFreq = 1.5;
   double _revisions = 2;
   double _completionRate = 0.8;
+  double _turnaroundDays = 5.0;
 
   OntimeRiskPrediction? _result;
   bool _loading = false;
@@ -209,6 +210,7 @@ class _OntimeRiskTabState extends State<_OntimeRiskTab> {
         consultationFrequency: _consultFreq,
         revisionCount: _revisions.round(),
         stageCompletionRate: _completionRate,
+        avgLecturerTurnaroundDays: _turnaroundDays,
       );
       setState(() { _result = result; _loading = false; });
     } catch (e) {
@@ -247,6 +249,7 @@ class _OntimeRiskTabState extends State<_OntimeRiskTab> {
                 _buildSlider('Konsultasi/Bulan', _consultFreq, 0, 5, 50, (v) => setState(() => _consultFreq = v), decimals: 1),
                 _buildSlider('Jumlah Revisi', _revisions, 0, 5, 5, (v) => setState(() => _revisions = v)),
                 _buildSlider('Stage Completion Rate', _completionRate, 0, 2, 20, (v) => setState(() => _completionRate = v), decimals: 2),
+                _buildSlider('Waktu Tunggu Dosen (hari)', _turnaroundDays, 1, 21, 20, (v) => setState(() => _turnaroundDays = v), decimals: 1),
               ],
             ),
           ),
@@ -329,6 +332,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
   Color _statusColor(String status) {
     switch (status) {
       case 'APPROVED': return const Color(0xFF22C55E);
+      case 'NEEDS_LECTURER_REVIEW': return const Color(0xFF6366F1);
       case 'REVISION': return const Color(0xFFF59E0B);
       default: return const Color(0xFFEF4444);
     }
@@ -337,6 +341,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
   IconData _statusIcon(String status) {
     switch (status) {
       case 'APPROVED': return Icons.check_circle;
+      case 'NEEDS_LECTURER_REVIEW': return Icons.rate_review;
       case 'REVISION': return Icons.error;
       default: return Icons.cancel;
     }

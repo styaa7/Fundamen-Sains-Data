@@ -5,9 +5,11 @@ Usage:
     python train.py
 """
 
+import argparse
 import os
 import json
 import sys
+import pandas as pd
 
 # Add parent dir to path
 sys.path.insert(0, os.path.dirname(__file__))
@@ -26,9 +28,67 @@ from models.svm_model import train as train_svm
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 RESULTS_DIR = os.path.join(os.path.dirname(__file__), "saved_models")
+MIN_REAL_SAMPLES_FOR_CALIBRATION = 30
 
 
-def main():
+def _try_merge_real_topic_quality(synthetic_csv_path: str) -> tuple[str, str]:
+    """
+    Cold-start -> calibration mechanism:
+    Jika SUPABASE_URL & SUPABASE_SERVICE_KEY tersedia dan sudah ada data historis
+    review dosen (APPROVED/REVISION/REJECTED), gabungkan data riil dengan baseline
+    sintetis agar model TF-IDF + Naive Bayes terkalibrasi terhadap gaya teks kampus.
+    """
+    url = os.environ.get("SUPABASE_URL", "").strip()
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not url or not key:
+        return synthetic_csv_path, "synthetic_cold_start"
+
+    try:
+        from supabase import create_client
+
+        sb = create_client(url, key)
+        res = (
+            sb.table("topic_submissions")
+            .select("title,background,problem_formulation,methodology,status")
+            .in_("status", ["APPROVED", "REVISION", "REJECTED"])
+            .execute()
+        )
+        rows = res.data or []
+        if len(rows) < MIN_REAL_SAMPLES_FOR_CALIBRATION:
+            print(
+                f"ℹ️ Real topic samples ({len(rows)}) < {MIN_REAL_SAMPLES_FOR_CALIBRATION}; "
+                "using synthetic cold-start dataset."
+            )
+            return synthetic_csv_path, "synthetic_cold_start"
+
+        real_df = pd.DataFrame(
+            [
+                {
+                    "combined_text": (
+                        f"{r.get('title', '')}. {r.get('background', '')} "
+                        f"{r.get('problem_formulation', '')} {r.get('methodology', '')}"
+                    ),
+                    "status": r["status"],
+                }
+                for r in rows
+            ]
+        )
+        synth_df = pd.read_csv(synthetic_csv_path)[["combined_text", "status"]]
+        # Beri bobot 2x pada data riil yang terverifikasi dosen
+        merged = pd.concat([synth_df, real_df, real_df], ignore_index=True)
+        calibrated_path = os.path.join(DATA_DIR, "topic_quality_calibrated.csv")
+        merged.to_csv(calibrated_path, index=False)
+        print(
+            f"✅ Calibrated topic dataset with {len(real_df)} real records "
+            f"→ {calibrated_path}"
+        )
+        return calibrated_path, f"hybrid_real ({len(real_df)} records)"
+    except Exception as exc:
+        print(f"⚠️ Real-data calibration skipped ({exc}); falling back to synthetic.")
+        return synthetic_csv_path, "synthetic_cold_start"
+
+
+def main(use_real_data: bool = False):
     print("=" * 70)
     print("🚀 SkripsiFlow ML — Training Pipeline")
     print("=" * 70)
@@ -61,7 +121,12 @@ def main():
     print("\n" + "=" * 50)
     print("📝 Step 4: Training Naive Bayes")
     print("-" * 50)
-    metrics_nb = train_nb(os.path.join(DATA_DIR, "topic_quality_data.csv"))
+    nb_csv = os.path.join(DATA_DIR, "topic_quality_data.csv")
+    nb_data_source = "synthetic_cold_start"
+    if use_real_data:
+        nb_csv, nb_data_source = _try_merge_real_topic_quality(nb_csv)
+    metrics_nb = train_nb(nb_csv)
+    metrics_nb["data_source"] = nb_data_source
     all_metrics["naive_bayes"] = metrics_nb
 
     # Step 5: Train SVM
@@ -92,4 +157,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Train SkripsiFlow ML models")
+    parser.add_argument(
+        "--use-real-data",
+        action="store_true",
+        help="Calibrate models with historical Supabase records when available.",
+    )
+    args = parser.parse_args()
+    main(use_real_data=args.use_real_data)

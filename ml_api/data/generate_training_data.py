@@ -76,6 +76,7 @@ def generate_ontime_prediction_data(n=500):
       - consultation_frequency (consultations per month)
       - revision_count
       - stage_completion_rate (completed stages / expected stages by now)
+      - avg_lecturer_turnaround_days (rata-rata hari tunggu feedback dosen)
     Target:
       - on_time (1 = tepat waktu, 0 = terlambat)
     """
@@ -88,18 +89,24 @@ def generate_ontime_prediction_data(n=500):
         total_consultations = int(np.random.poisson(months_elapsed * 1.2))
         consultation_freq = total_consultations / months_elapsed
         revision_count = np.random.randint(0, 5)
+        avg_lecturer_turnaround_days = round(
+            float(np.clip(np.random.gamma(shape=2.2, scale=2.3), 0.5, 21.0)), 1
+        )
 
         # Expected stage based on time elapsed (assume 6 months = 180 days for 8 stages)
         expected_stage = min(8, int(days_since_start / 22.5) + 1)
         stage_completion_rate = current_stage / max(expected_stage, 1)
 
-        # Probability of on-time: high progress, high consultation, low revisions, high rate
+        # Probability of on-time: high progress, high consultation, low revisions,
+        # high stage completion rate, and fast lecturer feedback turnaround.
+        # Baseline slightly positive (~70% on-time vs ~30% late) to mirror realistic imbalance.
         logit = (
-            0.5 * (progress / 100)
+            0.55 * (progress / 100)
             + 0.3 * min(consultation_freq, 3) / 3
-            - 0.4 * (revision_count / 4)
-            + 0.6 * min(stage_completion_rate, 1.5)
-            - 0.3
+            - 0.35 * (revision_count / 4)
+            + 0.65 * min(stage_completion_rate, 1.5)
+            - 0.45 * (avg_lecturer_turnaround_days / 14.0)
+            - 0.05
             + np.random.normal(0, 0.15)
         )
         prob = 1 / (1 + np.exp(-logit * 5))
@@ -112,6 +119,7 @@ def generate_ontime_prediction_data(n=500):
             "consultation_frequency": round(consultation_freq, 2),
             "revision_count": revision_count,
             "stage_completion_rate": round(stage_completion_rate, 2),
+            "avg_lecturer_turnaround_days": avg_lecturer_turnaround_days,
             "on_time": on_time,
         })
 

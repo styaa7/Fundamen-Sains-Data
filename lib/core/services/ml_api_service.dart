@@ -70,6 +70,7 @@ class MlApiService {
     required double consultationFrequency,
     required int revisionCount,
     required double stageCompletionRate,
+    double avgLecturerTurnaroundDays = 5.0,
   }) async {
     final response = await _post('/predict/ontime-risk', {
       'current_stage_order': currentStageOrder,
@@ -78,6 +79,7 @@ class MlApiService {
       'consultation_frequency': consultationFrequency,
       'revision_count': revisionCount,
       'stage_completion_rate': stageCompletionRate,
+      'avg_lecturer_turnaround_days': avgLecturerTurnaroundDays,
     });
 
     return OntimeRiskPrediction.fromJson(response['data']);
@@ -245,6 +247,9 @@ class TopicQualityPrediction {
   final String predictedLabel;
   final Map<String, double> probabilities;
   final String feedback;
+  final bool isBorderline;
+  final bool isSpamOrInvalid;
+  final bool advisoryOnly;
   final String model;
 
   TopicQualityPrediction({
@@ -252,6 +257,9 @@ class TopicQualityPrediction {
     required this.predictedLabel,
     required this.probabilities,
     required this.feedback,
+    this.isBorderline = false,
+    this.isSpamOrInvalid = false,
+    this.advisoryOnly = true,
     required this.model,
   });
 
@@ -264,6 +272,9 @@ class TopicQualityPrediction {
       predictedLabel: json['predicted_label'] as String,
       probabilities: probs,
       feedback: json['feedback'] as String,
+      isBorderline: json['is_borderline'] as bool? ?? false,
+      isSpamOrInvalid: json['is_spam_or_invalid'] as bool? ?? false,
+      advisoryOnly: json['advisory_only'] as bool? ?? true,
       model: json['model'] as String,
     );
   }

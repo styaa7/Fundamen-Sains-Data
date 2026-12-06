@@ -80,25 +80,76 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
   Future<void> _handleLecturerReview(String action) async {
     if (_topic == null) return;
     final feedbackController = TextEditingController();
+    final quickTemplates = action == 'APPROVE'
+        ? <String>[
+            'Topik relevan dan metodologi jelas. Silakan lanjutkan penyusunan proposal Bab I–III.',
+            'Disetujui, lengkapi referensi jurnal 5 tahun terakhir saat menyusun proposal.',
+          ]
+        : action == 'REVISION'
+            ? <String>[
+                'Pertajam rumusan masalah agar lebih spesifik dan terukur.',
+                'Jelaskan metode, sumber data, dan metrik evaluasi secara lebih rinci.',
+                'Perkuat latar belakang dengan data atau penelitian terdahulu terbaru.',
+              ]
+            : <String>[
+                'Topik terlalu umum / sudah banyak diteliti tanpa kebaruan yang jelas.',
+                'Ruang lingkup tidak sesuai bidang program studi, silakan ajukan topik baru.',
+              ];
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Konfirmasi Review ($action)'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Berikan catatan atau feedback untuk mahasiswa:'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: feedbackController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Tuliskan catatan evaluasi di sini...',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Berikan catatan atau feedback untuk mahasiswa:'),
+              const SizedBox(height: 10),
+              const Text(
+                'Template Catatan Cepat:',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate600,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: quickTemplates.map((tpl) {
+                  return ActionChip(
+                    label: Text(
+                      tpl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    backgroundColor: AppColors.primaryLight,
+                    side: BorderSide(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                    ),
+                    onPressed: () {
+                      final current = feedbackController.text.trim();
+                      feedbackController.text =
+                          current.isEmpty ? tpl : '$current\n• $tpl';
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: feedbackController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Tuliskan catatan evaluasi di sini...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -641,17 +692,25 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
     final status = quality.predictedStatus.toUpperCase();
     final Color badgeBg = status == 'APPROVED'
         ? AppColors.successLight
-        : (status == 'REVISION'
-            ? AppColors.warningLight
-            : AppColors.dangerLight);
+        : (status == 'NEEDS_LECTURER_REVIEW'
+            ? AppColors.primaryLight
+            : (status == 'REVISION'
+                ? AppColors.warningLight
+                : AppColors.dangerLight));
     final Color badgeFg = status == 'APPROVED'
         ? AppColors.success
-        : (status == 'REVISION' ? const Color(0xFFD97706) : AppColors.danger);
+        : (status == 'NEEDS_LECTURER_REVIEW'
+            ? AppColors.primary
+            : (status == 'REVISION'
+                ? const Color(0xFFD97706)
+                : AppColors.danger));
     final IconData badgeIcon = status == 'APPROVED'
         ? Icons.check_circle_outline_rounded
-        : (status == 'REVISION'
-            ? Icons.edit_note_rounded
-            : Icons.cancel_outlined);
+        : (status == 'NEEDS_LECTURER_REVIEW'
+            ? Icons.rate_review_outlined
+            : (status == 'REVISION'
+                ? Icons.edit_note_rounded
+                : Icons.warning_amber_rounded));
 
     return Container(
       padding: const EdgeInsets.all(12),

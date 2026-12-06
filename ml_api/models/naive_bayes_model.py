@@ -24,9 +24,10 @@ MODEL_PATH = os.path.join(MODEL_DIR, "naive_bayes_pipeline.joblib")
 
 LABELS = ["APPROVED", "REVISION", "REJECTED"]
 LABEL_DESCRIPTIONS = {
-    "APPROVED": "Topik layak diterima",
-    "REVISION": "Topik perlu direvisi",
-    "REJECTED": "Topik ditolak",
+    "APPROVED": "Topik layak diajukan",
+    "REVISION": "Saran perbaikan proposal (Advisory)",
+    "NEEDS_LECTURER_REVIEW": "Perlu tinjauan dosen (Borderline)",
+    "REJECTED": "Input tidak valid / terlalu singkat",
 }
 
 
@@ -132,15 +133,18 @@ def predict(text_fields: dict) -> dict:
     Returns:
         dict with predicted status, probabilities per class, and feedback
     """
-    # === Validasi sebelum masuk model ML ===
+    # === Validasi sebelum masuk model ML (hanya blokir/peringatkan jika spam/gibberish) ===
     is_valid, reason = _check_minimum_quality(text_fields)
     if not is_valid:
         return {
             "predicted_status": "REJECTED",
             "predicted_label": LABEL_DESCRIPTIONS["REJECTED"],
             "probabilities": {"APPROVED": 0.0, "REVISION": 0.05, "REJECTED": 0.95},
-            "feedback": f"Input tidak valid: {reason}",
-            "model": "Naive Bayes (Multinomial) — Pre-validation",
+            "feedback": f"Input belum memadai / terdeteksi tidak bermakna: {reason}",
+            "is_borderline": False,
+            "is_spam_or_invalid": True,
+            "advisory_only": False,
+            "model": "Naive Bayes (Multinomial) — Spam/Quality Filter",
             "input_preview": text_fields.get('title', '')[:200],
         }
 
@@ -158,21 +162,44 @@ def predict(text_fields: dict) -> dict:
     classes = pipeline.classes_
 
     prob_dict = {
-        cls: round(prob, 4) for cls, prob in zip(classes, probabilities)
+        cls: round(float(prob), 4) for cls, prob in zip(classes, probabilities)
     }
 
-    if prediction == "APPROVED":
-        feedback = "Topik skripsi kamu sudah cukup lengkap dan memenuhi standar. Lanjutkan ke tahap berikutnya!"
-    elif prediction == "REVISION":
-        feedback = "Topik skripsi perlu diperbaiki. Pastikan latar belakang, rumusan masalah, dan metodologi sudah detail dan spesifik."
+    sorted_probs = sorted(prob_dict.items(), key=lambda x: x[1], reverse=True)
+    top_prob = sorted_probs[0][1] if sorted_probs else 0.0
+    second_prob = sorted_probs[1][1] if len(sorted_probs) > 1 else 0.0
+    is_borderline = (top_prob < 0.65) or ((top_prob - second_prob) < 0.20)
+
+    # Posisikan hasil model ML teks valid sebagai advisory (bukan penolakan keras)
+    # agar topik inovatif / istilah khusus tetap ditinjau oleh dosen pembimbing.
+    if prediction == "APPROVED" and not is_borderline:
+        final_status = "APPROVED"
+        feedback = (
+            "Topik skripsi kamu sudah cukup lengkap dan memenuhi struktur dasar. "
+            "Silakan ajukan ke calon dosen pembimbing!"
+        )
+    elif is_borderline or prediction == "REJECTED":
+        final_status = "NEEDS_LECTURER_REVIEW"
+        feedback = (
+            "Proposal berada pada kategori ambang batas / mengandung istilah khusus "
+            "(Perlu Tinjauan Dosen). Kamu tetap dapat mengajukannya langsung ke dosen "
+            "pembimbing, atau memperjelas rumusan masalah dan metode evaluasi terlebih dahulu."
+        )
     else:
-        feedback = "Topik skripsi belum memenuhi standar minimum. Perlu perbaikan signifikan pada judul, latar belakang, dan metodologi."
+        final_status = "REVISION"
+        feedback = (
+            "Saran perbaikan (Advisory): pastikan latar belakang memuat urgensi masalah, "
+            "rumusan masalah spesifik, serta metode dan teknik evaluasi dijelaskan jelas sebelum diajukan."
+        )
 
     return {
-        "predicted_status": prediction,
-        "predicted_label": LABEL_DESCRIPTIONS.get(prediction, prediction),
+        "predicted_status": final_status,
+        "predicted_label": LABEL_DESCRIPTIONS.get(final_status, final_status),
         "probabilities": prob_dict,
         "feedback": feedback,
-        "model": "Naive Bayes (Multinomial)",
+        "is_borderline": bool(is_borderline or prediction == "REJECTED"),
+        "is_spam_or_invalid": False,
+        "advisory_only": True,
+        "model": "Naive Bayes (Multinomial + Advisory Guard)",
         "input_preview": combined[:200] + "..." if len(combined) > 200 else combined,
     }

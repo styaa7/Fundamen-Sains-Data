@@ -14,72 +14,88 @@
     "intercept": 115.499
   },
   "logistic_regression": {
-    "accuracy": 0.89,
-    "precision": 0.9012,
-    "recall": 0.9605,
-    "f1_score": 0.9299,
+    "accuracy": 0.9,
+    "precision": 0.9867,
+    "recall": 0.8916,
+    "f1_score": 0.9367,
+    "late_recall": 0.9412,
+    "late_precision": 0.64,
+    "late_f1_score": 0.7619,
+    "class_weight": "balanced",
+    "class_distribution": {
+      "on_time": 416,
+      "late": 84
+    },
     "confusion_matrix": [
       [
         16,
-        8
+        1
       ],
       [
-        3,
-        73
+        9,
+        74
       ]
     ],
+    "confusion_matrix_detail": {
+      "true_late": 16,
+      "missed_late": 1,
+      "false_alarm_late": 9,
+      "true_on_time": 74
+    },
     "coefficients": {
-      "current_stage_order": 1.2065,
-      "overall_progress_percentage": 2.0949,
-      "days_since_start": -0.384,
-      "consultation_frequency": 0.5859,
-      "revision_count": -1.7705,
-      "stage_completion_rate": 1.4745
+      "current_stage_order": 2.8717,
+      "overall_progress_percentage": 1.6562,
+      "days_since_start": -0.9749,
+      "consultation_frequency": 0.5438,
+      "revision_count": -1.1741,
+      "stage_completion_rate": 1.1479,
+      "avg_lecturer_turnaround_days": -1.3415
     }
   },
   "naive_bayes": {
-    "accuracy": 0.9667,
+    "accuracy": 0.9,
     "confusion_matrix": [
       [
-        22,
-        2,
+        20,
+        4,
         0
       ],
       [
         0,
-        21,
-        0
+        18,
+        2
       ],
       [
         0,
         0,
-        15
+        16
       ]
     ],
     "per_class": {
       "APPROVED": {
         "precision": 1.0,
-        "recall": 0.9167,
-        "f1_score": 0.9565
+        "recall": 0.8333,
+        "f1_score": 0.9091
       },
       "REVISION": {
-        "precision": 0.913,
-        "recall": 1.0,
-        "f1_score": 0.9545
+        "precision": 0.8182,
+        "recall": 0.9,
+        "f1_score": 0.8571
       },
       "REJECTED": {
-        "precision": 1.0,
+        "precision": 0.8889,
         "recall": 1.0,
-        "f1_score": 1.0
+        "f1_score": 0.9412
       }
     },
-    "vocabulary_size": 1095
+    "vocabulary_size": 1086,
+    "data_source": "synthetic_cold_start"
   },
   "svm": {
     "accuracy": 1.0,
     "confusion_matrix": [
       [
-        12,
+        10,
         0,
         0,
         0,
@@ -97,39 +113,39 @@
         0
       ],
       [
+        0,
+        0,
+        13,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
         0,
         0,
         11,
-        0,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        9,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        12,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        0,
-        12,
         0
       ],
       [
@@ -139,7 +155,7 @@
         0,
         0,
         0,
-        12
+        14
       ]
     ],
     "per_class": {
@@ -179,6 +195,6 @@
         "f1_score": 1.0
       }
     },
-    "vocabulary_size": 1266
+    "vocabulary_size": 1276
   }
 }
