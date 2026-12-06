@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_profile_model.dart';
+import '../models/registration_request_model.dart';
+import '../models/user_role.dart';
 import '../models/topic_model.dart';
 import '../models/consultation_model.dart';
 import '../models/thesis_progress_model.dart';
@@ -21,8 +23,28 @@ class SupabaseService {
     return await client.auth.signInWithPassword(email: email, password: password);
   }
 
+  Future<bool> signInWithGoogle() async {
+    return await client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb
+          ? Uri.base.origin
+          : 'io.supabase.skripsiflow://login-callback',
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
+  }
+
+  Stream<AuthState>? get onAuthStateChange {
+    try {
+      return client.auth.onAuthStateChange;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> signOut() async {
-    await client.auth.signOut();
+    try {
+      await client.auth.signOut();
+    } catch (_) {}
   }
 
   User? get currentUser {
@@ -31,6 +53,130 @@ class SupabaseService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Verifikasi ke server bahwa akun auth.users masih aktif (belum dihapus Admin).
+  Future<User?> verifyCurrentUserWithServer() async {
+    final localUser = currentUser;
+    if (localUser == null) return null;
+
+    try {
+      final response = await client.auth.getUser();
+      return response.user;
+    } on AuthException {
+      await signOut();
+      return null;
+    } catch (_) {
+      // Fallback jika sedang offline sementara
+      return localUser;
+    }
+  }
+
+  // GOOGLE REGISTRATION VERIFICATION
+  Future<RegistrationRequest?> fetchMyRegistrationRequest(String userId) async {
+    final response = await client
+        .from('registration_requests')
+        .select()
+        .eq('user_id', userId)
+        .maybeSingle();
+
+    if (response == null) return null;
+    return RegistrationRequest.fromJson(response);
+  }
+
+  Future<String> uploadVerificationCard({
+    required String userId,
+    required Uint8List bytes,
+    required String fileExtension,
+  }) async {
+    final ext = fileExtension.toLowerCase().replaceAll('.', '');
+    final normalizedExt = (ext == 'png' || ext == 'webp') ? ext : 'jpg';
+    final contentType = normalizedExt == 'png'
+        ? 'image/png'
+        : normalizedExt == 'webp'
+            ? 'image/webp'
+            : 'image/jpeg';
+    final path = '$userId/card_${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
+
+    await client.storage.from('verification-cards').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+    return path;
+  }
+
+  Future<RegistrationRequest> submitRegistrationRequest({
+    required String userId,
+    required String email,
+    required UserRole requestedRole,
+    required String fullName,
+    required String identifierNumber,
+    String? phoneNumber,
+    String? universityName,
+    String? faculty,
+    String? studyProgram,
+    String? academicYear,
+    String? department,
+    required String cardImagePath,
+  }) async {
+    final payload = {
+      'user_id': userId,
+      'email': email.trim(),
+      'requested_role': requestedRole.name,
+      'full_name': fullName.trim(),
+      'identifier_number': identifierNumber.trim(),
+      'phone_number': phoneNumber?.trim().isEmpty == true ? null : phoneNumber?.trim(),
+      'university_name': universityName?.trim().isEmpty == true ? null : universityName?.trim(),
+      'faculty': faculty?.trim().isEmpty == true ? null : faculty?.trim(),
+      'study_program': studyProgram?.trim().isEmpty == true ? null : studyProgram?.trim(),
+      'academic_year': academicYear?.trim().isEmpty == true ? null : academicYear?.trim(),
+      'department': department?.trim().isEmpty == true ? null : department?.trim(),
+      'card_image_path': cardImagePath,
+      'status': 'PENDING',
+      'rejection_reason': null,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    final response = await client
+        .from('registration_requests')
+        .upsert(payload, onConflict: 'user_id')
+        .select()
+        .single();
+
+    return RegistrationRequest.fromJson(response);
+  }
+
+  Future<List<RegistrationRequest>> fetchAdminRegistrationRequests({
+    String? statusFilter,
+  }) async {
+    final response = await client.rpc(
+      'get_registration_requests_for_admin',
+      params: {'p_status': statusFilter ?? 'PENDING'},
+    );
+    return (response as List)
+        .map((row) => RegistrationRequest.fromJson(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  Future<String> createVerificationCardSignedUrl(String path) async {
+    return await client.storage
+        .from('verification-cards')
+        .createSignedUrl(path, 3600);
+  }
+
+  Future<void> approveRegistrationRequest(String requestId) async {
+    await client.rpc(
+      'approve_registration_request',
+      params: {'p_request_id': requestId},
+    );
+  }
+
+  Future<void> rejectRegistrationRequest(String requestId, String reason) async {
+    await client.rpc(
+      'reject_registration_request',
+      params: {'p_request_id': requestId, 'p_reason': reason},
+    );
   }
 
   // PROFILE
@@ -704,7 +850,21 @@ class SupabaseService {
   }
 
   Future<void> deleteAdminUserProfile(String userId) async {
-    await client.from('profiles').delete().eq('id', userId);
+    // Bersihkan foto KTM / Kartu Dosen di bucket privat verification-cards jika ada
+    try {
+      final files = await client.storage.from('verification-cards').list(path: userId);
+      if (files.isNotEmpty) {
+        final paths = files.map((f) => '$userId/${f.name}').toList();
+        await client.storage.from('verification-cards').remove(paths);
+      }
+    } catch (_) {}
+
+    // Hapus seluruh data user (theses, topics, consultations, notifications,
+    // registration_requests, profiles, dan auth.users) secara permanen
+    await client.rpc(
+      'delete_user_account_by_admin',
+      params: {'p_user_id': userId},
+    );
   }
 
   Future<List<Map<String, dynamic>>> fetchAdminTheses() async {

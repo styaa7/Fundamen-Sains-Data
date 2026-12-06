@@ -15,31 +15,39 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
   Timer? _timer;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1200), () {
-      if (!mounted) return;
-      final auth = ref.read(authControllerProvider);
-      if (auth.isAuthenticated) {
-        switch (auth.role) {
-          case UserRole.mahasiswa:
-            context.go('/student/dashboard');
-            break;
-          case UserRole.dosen:
-            context.go('/lecturer/dashboard');
-            break;
-          case UserRole.admin:
-            context.go('/admin/dashboard');
-            break;
-          default:
-            context.go('/login');
-        }
-      } else {
-        context.go('/login');
+    _timer = Timer(const Duration(milliseconds: 1200), _tryNavigate);
+  }
+
+  void _tryNavigate() {
+    if (!mounted || _hasNavigated) return;
+    final auth = ref.read(authControllerProvider);
+    if (auth.isLoading) return;
+
+    _hasNavigated = true;
+    if (auth.isAuthenticated) {
+      switch (auth.role) {
+        case UserRole.mahasiswa:
+          context.go('/student/dashboard');
+          break;
+        case UserRole.dosen:
+          context.go('/lecturer/dashboard');
+          break;
+        case UserRole.admin:
+          context.go('/admin/dashboard');
+          break;
+        default:
+          context.go('/login');
       }
-    });
+    } else if (auth.needsRegistration) {
+      context.go('/register/google');
+    } else {
+      context.go('/login');
+    }
   }
 
   @override
@@ -50,6 +58,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authControllerProvider, (_, next) {
+      if (!next.isLoading && !(_timer?.isActive ?? false)) {
+        _tryNavigate();
+      }
+    });
+
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Center(

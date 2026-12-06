@@ -4,9 +4,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'app/config/env.dart';
+import 'app/router/url_strategy_stub.dart'
+    if (dart.library.js_interop) 'app/router/url_strategy_web.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureWebUrlStrategy();
 
   // Inisialisasi data format tanggal bahasa Indonesia
   await initializeDateFormatting('id_ID', null);

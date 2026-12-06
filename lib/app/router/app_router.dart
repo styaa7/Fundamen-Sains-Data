@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/topic_model.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/google_registration_screen.dart';
 import '../../features/dashboard/presentation/screens/student_dashboard_screen.dart';
 import '../../features/dashboard/presentation/screens/lecturer_dashboard_screen.dart';
 import '../../features/dashboard/presentation/screens/lecturer_students_screen.dart';
@@ -22,6 +23,7 @@ import '../../features/analytics/presentation/screens/analytics_dashboard_screen
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
+  errorBuilder: (context, state) => const SplashScreen(),
   routes: [
     GoRoute(
       path: '/',
@@ -30,6 +32,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/login',
       builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: '/register/google',
+      builder: (context, state) => const GoogleRegistrationScreen(),
     ),
 
     // STUDENT ROUTES

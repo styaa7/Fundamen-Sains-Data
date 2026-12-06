@@ -37,25 +37,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
 
     if (success && mounted) {
-      final role = ref.read(authControllerProvider).role;
-      switch (role) {
-        case UserRole.mahasiswa:
-          context.go('/student/dashboard');
-          break;
-        case UserRole.dosen:
-          context.go('/lecturer/dashboard');
-          break;
-        case UserRole.admin:
-          context.go('/admin/dashboard');
-          break;
-        default:
-          context.go('/login');
-      }
+      _navigateByRole(ref.read(authControllerProvider).role);
     }
+  }
+
+  void _navigateByRole(UserRole? role) {
+    switch (role) {
+      case UserRole.mahasiswa:
+        context.go('/student/dashboard');
+        break;
+      case UserRole.dosen:
+        context.go('/lecturer/dashboard');
+        break;
+      case UserRole.admin:
+        context.go('/admin/dashboard');
+        break;
+      default:
+        context.go('/login');
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    await ref.read(authControllerProvider.notifier).loginWithGoogle();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authControllerProvider, (previous, next) {
+      if (!mounted || next.isLoading) return;
+      if (next.isAuthenticated) {
+        _navigateByRole(next.role);
+      } else if (next.needsRegistration) {
+        context.go('/register/google');
+      }
+    });
+
     final authState = ref.watch(authControllerProvider);
 
     return Scaffold(
@@ -223,6 +239,45 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: _handleLogin,
                       isLoading: authState.isLoading,
                       isFullWidth: true,
+                    ),
+                    const SizedBox(height: 16),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider(color: AppColors.border)),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'atau',
+                            style: TextStyle(fontSize: 12, color: AppColors.slate400),
+                          ),
+                        ),
+                        Expanded(child: Divider(color: AppColors.border)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: authState.isLoading ? null : _handleGoogleLogin,
+                      icon: const Icon(
+                        Icons.g_mobiledata_rounded,
+                        size: 26,
+                        color: AppColors.primary,
+                      ),
+                      label: const Text(
+                        'Masuk / Daftar dengan Google',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.slate800,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: AppColors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: AppColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 24),
                     const Center(

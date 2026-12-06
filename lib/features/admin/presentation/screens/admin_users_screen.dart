@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/models/registration_request_model.dart';
+import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/empty_state_view.dart';
@@ -14,20 +16,29 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminUsersScreen> createState() => _AdminUsersScreenState();
 }
 
-class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
+class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
   final _searchController = TextEditingController();
   String _selectedRole = 'all'; // 'all', 'mahasiswa', 'dosen'
+  String _selectedRequestStatus = 'PENDING'; // 'PENDING', 'ALL', 'APPROVED', 'REJECTED'
   List<Map<String, dynamic>> _users = [];
+  List<RegistrationRequest> _requests = [];
   bool _isLoading = true;
+  bool _isLoadingRequests = true;
+  String? _requestsError;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
     _loadUsers();
+    _loadRegistrationRequests();
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -49,6 +60,274 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _loadRegistrationRequests() async {
+    setState(() {
+      _isLoadingRequests = true;
+      _requestsError = null;
+    });
+    try {
+      final service = ref.read(supabaseServiceProvider);
+      final list = await service.fetchAdminRegistrationRequests(
+        statusFilter: _selectedRequestStatus,
+      );
+      if (mounted) {
+        setState(() {
+          _requests = list;
+          _isLoadingRequests = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _requestsError = e.toString();
+          _isLoadingRequests = false;
+        });
+      }
+    }
+  }
+
+  void _showCardPreviewDialog(RegistrationRequest req) {
+    final isStudent = req.requestedRole == UserRole.mahasiswa;
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isStudent
+                          ? 'Foto KTM — ${req.fullName}'
+                          : 'Kartu Dosen — ${req.fullName}',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate900,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              Text(
+                '${isStudent ? 'NIM' : 'NIDN'}: ${req.identifierNumber} • ${req.universityName ?? '-'}',
+                style: const TextStyle(fontSize: 12, color: AppColors.slate500),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 320,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    color: AppColors.slate100,
+                    child: FutureBuilder<String>(
+                      future: ref
+                          .read(supabaseServiceProvider)
+                          .createVerificationCardSignedUrl(req.cardImagePath),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (snapshot.hasError || !snapshot.hasData) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                'Gagal memuat foto kartu: ${snapshot.error ?? 'URL kosong'}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.danger,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          );
+                        }
+                        return InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4.0,
+                          child: Image.network(
+                            snapshot.data!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, err, __) => Center(
+                              child: Text(
+                                'Gambar tidak dapat ditampilkan: $err',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Cubit / scroll untuk memperbesar gambar kartu.',
+                style: TextStyle(fontSize: 11, color: AppColors.slate400),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _confirmApproveRequest(RegistrationRequest req) {
+    final isStudent = req.requestedRole == UserRole.mahasiswa;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Setujui Pendaftaran?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Aktifkan akun ${req.fullName} (${isStudent ? 'NIM' : 'NIDN'}: ${req.identifierNumber}) sebagai ${req.requestedRole.displayName}?',
+          style: const TextStyle(fontSize: 13, color: AppColors.slate600),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: AppColors.slate500)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.success,
+              foregroundColor: AppColors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ref
+                    .read(supabaseServiceProvider)
+                    .approveRegistrationRequest(req.id);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Akun ${req.fullName} berhasil disetujui!'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                  _loadRegistrationRequests();
+                  _loadUsers();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal menyetujui: $e'),
+                      backgroundColor: AppColors.danger,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Setujui & Aktifkan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRejectRequestDialog(RegistrationRequest req) {
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Tolak Pengajuan Akun',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pendaftar: ${req.fullName} (${req.identifierNumber})',
+                style: const TextStyle(fontSize: 12.5, color: AppColors.slate600),
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                label: 'Alasan Penolakan',
+                hint: 'Mis. Foto KTM buram / bukan mahasiswa aktif / NIM sudah terdaftar',
+                controller: reasonCtrl,
+                maxLines: 3,
+                validator: (val) => val == null || val.trim().length < 3
+                    ? 'Alasan wajib diisi minimal 3 karakter'
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: AppColors.slate500)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(ctx);
+              try {
+                await ref
+                    .read(supabaseServiceProvider)
+                    .rejectRegistrationRequest(req.id, reasonCtrl.text.trim());
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pengajuan telah ditolak.'),
+                      backgroundColor: AppColors.warning,
+                    ),
+                  );
+                  _loadRegistrationRequests();
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal menolak: $e'),
+                      backgroundColor: AppColors.danger,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Tolak Pengajuan'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showEditUserDialog(Map<String, dynamic> user) {
@@ -165,7 +444,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Hapus Pengguna', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         content: Text(
-          'Apakah Anda yakin ingin menghapus akun ${user['full_name']} (${user['email']})? Tindakan ini tidak dapat dibatalkan.',
+          'Apakah Anda yakin ingin menghapus permanen akun ${user['full_name']} (${user['email']})?\n\nSeluruh data profil, skripsi, bimbingan, pengajuan registrasi, foto KTM/kartu, serta akun login-nya akan dihapus. Jika pengguna masuk lagi dengan Google, mereka harus mendaftar & mengisi data ulang.',
           style: const TextStyle(fontSize: 13, color: AppColors.slate600),
         ),
         actions: [
@@ -186,11 +465,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Pengguna berhasil dihapus.'),
+                      content: Text('Akun dan seluruh datanya berhasil dihapus permanen.'),
                       backgroundColor: AppColors.success,
                     ),
                   );
                   _loadUsers();
+                  _loadRegistrationRequests();
                 }
               } catch (e) {
                 if (mounted) {
@@ -209,12 +489,42 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pendingCount = _requests
+        .where((r) => r.status == RegistrationStatus.pending)
+        .length;
+
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: AppBar(
         title: const Text('Kelola Mahasiswa & Dosen', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: AppColors.primary,
+          unselectedLabelColor: AppColors.slate500,
+          indicatorColor: AppColors.primary,
+          labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          tabs: [
+            const Tab(text: 'Pengguna Aktif'),
+            Tab(
+              text: pendingCount > 0
+                  ? 'Verifikasi Pendaftar ($pendingCount)'
+                  : 'Verifikasi Pendaftar',
+            ),
+          ],
+        ),
       ),
-      body: Column(
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildActiveUsersTab(),
+          _buildVerificationRequestsTab(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveUsersTab() {
+    return Column(
         children: [
           // Search & Filter Box
           Container(
@@ -393,6 +703,331 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             },
                           ),
                   ),
+          ),
+        ],
+      );
+  }
+
+  Widget _buildVerificationRequestsTab() {
+    return Column(
+      children: [
+        Container(
+          color: AppColors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildRequestStatusChip('Menunggu', 'PENDING'),
+                const SizedBox(width: 8),
+                _buildRequestStatusChip('Disetujui', 'APPROVED'),
+                const SizedBox(width: 8),
+                _buildRequestStatusChip('Ditolak', 'REJECTED'),
+                const SizedBox(width: 8),
+                _buildRequestStatusChip('Semua', 'ALL'),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _isLoadingRequests
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: LoadingShimmer(),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadRegistrationRequests,
+                  color: AppColors.primary,
+                  child: _requestsError != null
+                      ? ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: [
+                            EmptyStateView(
+                              title: 'Gagal Memuat Pengajuan',
+                              description: _requestsError!,
+                              icon: Icons.error_outline_rounded,
+                            ),
+                          ],
+                        )
+                      : _requests.isEmpty
+                          ? ListView(
+                              children: const [
+                                SizedBox(height: 60),
+                                EmptyStateView(
+                                  title: 'Tidak Ada Pengajuan',
+                                  description:
+                                      'Belum ada pendaftar Google baru pada status ini.',
+                                  icon: Icons.verified_user_outlined,
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _requests.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) =>
+                                  _buildRegistrationRequestCard(
+                                    _requests[index],
+                                  ),
+                            ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRequestStatusChip(String label, String value) {
+    final isSelected = _selectedRequestStatus == value;
+    return GestureDetector(
+      onTap: () {
+        setState(() => _selectedRequestStatus = value);
+        _loadRegistrationRequests();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? AppColors.white : AppColors.slate600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRegistrationRequestCard(RegistrationRequest req) {
+    final isStudent = req.requestedRole == UserRole.mahasiswa;
+    final isPending = req.status == RegistrationStatus.pending;
+    final isApproved = req.status == RegistrationStatus.approved;
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  req.fullName,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.slate900,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isStudent
+                      ? AppColors.primaryLight
+                      : AppColors.accentLight,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  isStudent ? 'Mahasiswa' : 'Dosen',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isStudent ? AppColors.primary : AppColors.accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isApproved
+                      ? AppColors.successLight
+                      : isPending
+                          ? AppColors.warningLight
+                          : AppColors.dangerLight,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  req.status.label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isApproved
+                        ? AppColors.success
+                        : isPending
+                            ? AppColors.warning
+                            : AppColors.danger,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${isStudent ? 'NIM' : 'NIDN / NIP'}: ${req.identifierNumber}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.slate800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Email: ${req.email}',
+            style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+          ),
+          if (req.universityName != null && req.universityName!.isNotEmpty)
+            Text(
+              'Universitas: ${req.universityName}',
+              style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+            ),
+          Text(
+            isStudent
+                ? 'Fakultas/Prodi: ${req.faculty ?? '-'} • ${req.studyProgram ?? '-'} (${req.academicYear ?? '-'})'
+                : 'Departemen/Prodi: ${req.department ?? '-'}',
+            style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+          ),
+          const SizedBox(height: 10),
+          if (isPending) ...[
+            if (req.identifierExistsInProfiles)
+              _buildCheckBanner(
+                icon: Icons.warning_amber_rounded,
+                color: AppColors.danger,
+                bgColor: AppColors.dangerLight,
+                text:
+                    'Sudah terdaftar: ${isStudent ? 'NIM' : 'NIDN'} ini sudah dipakai oleh ${req.existingProfileName ?? '-'} (${req.existingProfileEmail ?? '-'}).',
+              )
+            else if (req.emailExistsInProfiles)
+              _buildCheckBanner(
+                icon: Icons.warning_amber_rounded,
+                color: AppColors.danger,
+                bgColor: AppColors.dangerLight,
+                text: 'Sudah terdaftar: Email Google ini sudah memiliki akun aktif.',
+              )
+            else if (req.duplicatePendingIdentifier)
+              _buildCheckBanner(
+                icon: Icons.info_outline_rounded,
+                color: AppColors.warning,
+                bgColor: AppColors.warningLight,
+                text: 'Ada pengajuan pending lain dengan NIM/NIDN yang sama.',
+              )
+            else
+              _buildCheckBanner(
+                icon: Icons.verified_outlined,
+                color: AppColors.success,
+                bgColor: AppColors.successLight,
+                text: 'Belum terdaftar di sistem (NIM/NIDN & Email baru).',
+              ),
+            const SizedBox(height: 10),
+          ],
+          if (!isPending &&
+              req.rejectionReason != null &&
+              req.rejectionReason!.trim().isNotEmpty) ...[
+            _buildCheckBanner(
+              icon: Icons.info_outline_rounded,
+              color: AppColors.danger,
+              bgColor: AppColors.dangerLight,
+              text: 'Alasan ditolak: ${req.rejectionReason}',
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _showCardPreviewDialog(req),
+                icon: const Icon(Icons.badge_outlined, size: 16),
+                label: Text(
+                  isStudent ? 'Lihat Foto KTM' : 'Lihat Kartu Dosen',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (isPending) ...[
+                TextButton(
+                  onPressed: () => _showRejectRequestDialog(req),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                  ),
+                  child: const Text(
+                    'Tolak',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ElevatedButton(
+                  onPressed: (req.identifierExistsInProfiles ||
+                          req.emailExistsInProfiles)
+                      ? null
+                      : () => _confirmApproveRequest(req),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.success,
+                    foregroundColor: AppColors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Setujui',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckBanner({
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    required String text,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
           ),
         ],
       ),
