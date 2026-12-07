@@ -1,12 +1,10 @@
 """
-SkripsiFlow Gemini AI Advisor — Integrasi LLM Terpusat.
+SkripsiFlow AI Advisor — Integrasi Multi-Provider LLM (Groq / OpenRouter / Gemini).
 
-Menyediakan helper bersama `_call_gemini_json` (dengan auto-discovery model aktif
-saat model default mengalami 404 / deprecation) untuk:
-  1. Pra-review & alternatif judul topik skripsi
-  2. AI Action Plan Coach (rencana kerja mingguan sesuai tahap & risiko ML)
-  3. AI Agenda Konsultasi Mahasiswa & Ringkasan Bimbingan Dosen
-  4. Smart Tips Kontekstual harian di Dashboard Mahasiswa
+Mendukung:
+  - Groq (`GROQ_API_KEY`) — cepat, gratis, dan bebas geo-block di seluruh region Render
+  - OpenRouter / OpenAI-compatible (`OPENROUTER_API_KEY` atau `OPENAI_API_KEY`)
+  - Google Gemini (`GEMINI_API_KEY`) dengan auto-discovery model aktif
 """
 
 import json
@@ -15,7 +13,18 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
-_DEFAULT_MODEL_CANDIDATES: List[str] = [
+_DEFAULT_GROQ_MODELS: List[str] = [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+    "openai/gpt-oss-20b",
+]
+
+_DEFAULT_OPENROUTER_MODELS: List[str] = [
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "google/gemma-3-27b-it:free",
+]
+
+_DEFAULT_GEMINI_MODELS: List[str] = [
     "gemini-3.6-flash",
     "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
@@ -24,11 +33,11 @@ _DEFAULT_MODEL_CANDIDATES: List[str] = [
     "gemini-flash-latest",
 ]
 
-_cached_active_model: Optional[str] = None
+_cached_active_gemini_model: Optional[str] = None
 
 
 class AiAdvisorError(Exception):
-    """Error terstruktur saat memanggil Gemini AI API."""
+    """Error terstruktur saat memanggil AI API."""
 
     def __init__(self, message: str, status_code: int = 502):
         super().__init__(message)
@@ -54,26 +63,37 @@ def _str_list(data: Dict[str, Any], key: str) -> List[str]:
     return [str(item).strip() for item in val if str(item).strip()]
 
 
-def _extract_google_error(response: httpx.Response) -> str:
+def _extract_provider_error(response: httpx.Response) -> str:
     try:
         data = response.json()
         err = data.get("error")
         if isinstance(err, dict) and err.get("message"):
             return str(err["message"]).strip()
+        if isinstance(data.get("message"), str):
+            return data["message"].strip()
     except Exception:
         pass
     return f"HTTP {response.status_code}"
 
 
-def _is_usable_text_model(name: str, methods: List[str]) -> bool:
+def _is_usable_gemini_model(name: str, methods: List[str]) -> bool:
     if "generateContent" not in methods:
         return False
     lower = name.lower()
-    blocked_tokens = ("image", "tts", "audio", "live", "embedding", "veo", "robotics", "computer-use")
+    blocked_tokens = (
+        "image",
+        "tts",
+        "audio",
+        "live",
+        "embedding",
+        "veo",
+        "robotics",
+        "computer-use",
+    )
     return not any(tok in lower for tok in blocked_tokens)
 
 
-async def _discover_active_flash_model(
+async def _discover_active_gemini_model(
     client: httpx.AsyncClient,
     api_key: str,
 ) -> Optional[str]:
@@ -94,11 +114,10 @@ async def _discover_active_flash_model(
         raw_name = str(entry.get("name") or "")
         short_name = raw_name.removeprefix("models/").strip()
         methods = entry.get("supportedGenerationMethods") or []
-        if not short_name or not _is_usable_text_model(short_name, methods):
+        if not short_name or not _is_usable_gemini_model(short_name, methods):
             continue
         lower = short_name.lower()
         if "flash" in lower:
-            # Utamakan flash stabil di atas lite / preview
             if "lite" not in lower and "preview" not in lower and "exp" not in lower:
                 flash_candidates.insert(0, short_name)
             else:
@@ -113,23 +132,106 @@ async def _discover_active_flash_model(
     return None
 
 
+async def _call_openai_compatible_json(
+    *,
+    provider_label: str,
+    endpoint: str,
+    api_key: str,
+    candidates: List[str],
+    prompt: str,
+    temperature: float,
+    extra_headers: Optional[Dict[str, str]] = None,
+) -> Tuple[Dict[str, Any], str]:
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    response: Optional[httpx.Response] = None
+    used_model = candidates[0]
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            for model_name in candidates:
+                used_model = model_name
+                payload = {
+                    "model": model_name,
+                    "temperature": temperature,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": (
+                                "Anda adalah asisten akademik SkripsiFlow berbahasa Indonesia. "
+                                "Selalu balas hanya dengan JSON objek yang valid."
+                            ),
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                }
+                response = await client.post(endpoint, headers=headers, json=payload)
+                if response.status_code == 200:
+                    break
+                if response.status_code in (400, 404, 429, 503):
+                    # Jika model tertentu tidak mendukung json_object/tidak ditemukan/sibuk, coba fallback
+                    continue
+                break
+    except httpx.TimeoutException as exc:
+        raise AiAdvisorError(
+            f"Permintaan ke {provider_label} timeout (>20 detik).",
+            status_code=504,
+        ) from exc
+    except httpx.HTTPError as exc:
+        raise AiAdvisorError(
+            f"Koneksi ke {provider_label} gagal: {exc}",
+            status_code=502,
+        ) from exc
+
+    assert response is not None
+    if response.status_code == 429:
+        raise AiAdvisorError(
+            f"Kuota {provider_label} sedang penuh (rate limit). Coba beberapa saat lagi.",
+            status_code=429,
+        )
+    if response.status_code >= 400:
+        detail = _extract_provider_error(response)
+        raise AiAdvisorError(
+            f"{provider_label} menolak permintaan (HTTP {response.status_code}): {detail}",
+            status_code=502,
+        )
+
+    try:
+        body = response.json()
+        raw_text = body["choices"][0]["message"]["content"]
+        parsed = _extract_json_payload(raw_text)
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+        raise AiAdvisorError(
+            f"Respons {provider_label} tidak sesuai format JSON yang diharapkan.",
+            status_code=502,
+        ) from exc
+
+    if not isinstance(parsed, dict):
+        raise AiAdvisorError(
+            f"Respons JSON {provider_label} harus berbentuk objek.",
+            status_code=502,
+        )
+
+    return parsed, used_model
+
+
 async def _call_gemini_json(
     prompt: str,
     *,
+    api_key: str,
     temperature: float = 0.4,
 ) -> Tuple[Dict[str, Any], str]:
-    global _cached_active_model
-
-    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-    if not api_key:
-        raise AiAdvisorError(
-            "GEMINI_API_KEY belum dikonfigurasi di server (.env / Render Environment).",
-            status_code=503,
-        )
+    global _cached_active_gemini_model
 
     env_model = (os.getenv("GEMINI_MODEL") or "").strip().removeprefix("models/")
     candidates: List[str] = []
-    for m in [env_model, _cached_active_model, *_DEFAULT_MODEL_CANDIDATES]:
+    for m in [env_model, _cached_active_gemini_model, *_DEFAULT_GEMINI_MODELS]:
         if m and m not in candidates:
             candidates.append(m)
 
@@ -161,16 +263,14 @@ async def _call_gemini_json(
                 if response.status_code == 200:
                     break
 
-                # Coba model fallback lain jika model tidak tersedia (404) atau sedang penuh (429/503)
                 if response.status_code in (404, 429, 503):
                     if response.status_code == 404 and not discovered_tried:
                         discovered_tried = True
-                        discovered = await _discover_active_flash_model(client, api_key)
+                        discovered = await _discover_active_gemini_model(client, api_key)
                         if discovered and discovered not in candidates:
                             candidates.append(discovered)
                     continue
 
-                # Error fatal (misal 400/401/403 API key tidak valid) -> hentikan segera
                 break
     except httpx.TimeoutException as exc:
         raise AiAdvisorError(
@@ -191,13 +291,13 @@ async def _call_gemini_json(
             status_code=429,
         )
     if response.status_code >= 400:
-        detail = _extract_google_error(response)
+        detail = _extract_provider_error(response)
         raise AiAdvisorError(
             f"Gemini API menolak permintaan (HTTP {response.status_code}): {detail}",
             status_code=502,
         )
 
-    _cached_active_model = used_model
+    _cached_active_gemini_model = used_model
 
     try:
         body = response.json()
@@ -216,6 +316,97 @@ async def _call_gemini_json(
         )
 
     return parsed, used_model
+
+
+async def _call_ai_json(
+    prompt: str,
+    *,
+    temperature: float = 0.4,
+) -> Tuple[Dict[str, Any], str]:
+    """Memilih provider AI aktif: Groq (prioritas bebas geo-block), OpenRouter/OpenAI, atau Gemini."""
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    openrouter_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+
+    preferred = (os.getenv("AI_PROVIDER") or "").strip().lower()
+
+    providers: List[str] = []
+    if preferred in ("groq", "openrouter", "openai", "gemini"):
+        providers.append(preferred)
+    for name in ("groq", "openrouter", "openai", "gemini"):
+        if name not in providers:
+            providers.append(name)
+
+    configured_calls = []
+    for name in providers:
+        if name == "groq" and groq_key:
+            env_m = (os.getenv("GROQ_MODEL") or os.getenv("AI_MODEL") or "").strip()
+            models = [m for m in [env_m, *_DEFAULT_GROQ_MODELS] if m]
+            configured_calls.append(
+                lambda k=groq_key, ms=models: _call_openai_compatible_json(
+                    provider_label="Groq AI",
+                    endpoint="https://api.groq.com/openai/v1/chat/completions",
+                    api_key=k,
+                    candidates=list(dict.fromkeys(ms)),
+                    prompt=prompt,
+                    temperature=temperature,
+                )
+            )
+        elif name == "openrouter" and openrouter_key:
+            env_m = (os.getenv("OPENROUTER_MODEL") or os.getenv("AI_MODEL") or "").strip()
+            models = [m for m in [env_m, *_DEFAULT_OPENROUTER_MODELS] if m]
+            configured_calls.append(
+                lambda k=openrouter_key, ms=models: _call_openai_compatible_json(
+                    provider_label="OpenRouter AI",
+                    endpoint="https://openrouter.ai/api/v1/chat/completions",
+                    api_key=k,
+                    candidates=list(dict.fromkeys(ms)),
+                    prompt=prompt,
+                    temperature=temperature,
+                    extra_headers={"X-Title": "SkripsiFlow"},
+                )
+            )
+        elif name == "openai" and openai_key:
+            base_url = (
+                os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1"
+            ).rstrip("/")
+            env_m = (os.getenv("OPENAI_MODEL") or os.getenv("AI_MODEL") or "gpt-4o-mini").strip()
+            configured_calls.append(
+                lambda k=openai_key, u=base_url, m=env_m: _call_openai_compatible_json(
+                    provider_label="OpenAI-Compatible API",
+                    endpoint=f"{u}/chat/completions",
+                    api_key=k,
+                    candidates=[m],
+                    prompt=prompt,
+                    temperature=temperature,
+                )
+            )
+        elif name == "gemini" and gemini_key:
+            configured_calls.append(
+                lambda k=gemini_key: _call_gemini_json(
+                    prompt,
+                    api_key=k,
+                    temperature=temperature,
+                )
+            )
+
+    if not configured_calls:
+        raise AiAdvisorError(
+            "API key AI belum dikonfigurasi. Isi GROQ_API_KEY (disarankan di Render) atau GEMINI_API_KEY di Environment Variable.",
+            status_code=503,
+        )
+
+    last_error: Optional[AiAdvisorError] = None
+    for call in configured_calls:
+        try:
+            return await call()
+        except AiAdvisorError as exc:
+            last_error = exc
+            continue
+
+    assert last_error is not None
+    raise last_error
 
 
 async def review_topic_with_gemini(
@@ -250,7 +441,7 @@ async def review_topic_with_gemini(
         "}"
     )
 
-    parsed, model_name = await _call_gemini_json(prompt, temperature=0.4)
+    parsed, model_name = await _call_ai_json(prompt, temperature=0.4)
     return {
         "ringkasan": str(parsed.get("ringkasan") or "").strip(),
         "kelebihan": _str_list(parsed, "kelebihan"),
@@ -288,7 +479,7 @@ async def generate_study_plan_with_gemini(
         "}"
     )
 
-    parsed, model_name = await _call_gemini_json(prompt, temperature=0.4)
+    parsed, model_name = await _call_ai_json(prompt, temperature=0.4)
     return {
         "fokus_utama": str(parsed.get("fokus_utama") or "").strip(),
         "langkah_minggu_ini": _str_list(parsed, "langkah_minggu_ini"),
@@ -336,7 +527,7 @@ async def generate_consultation_helper_with_gemini(
             "}"
         )
 
-    parsed, model_name = await _call_gemini_json(prompt, temperature=0.45)
+    parsed, model_name = await _call_ai_json(prompt, temperature=0.45)
     return {
         "mode": mode,
         "ringkasan": str(parsed.get("ringkasan") or "").strip(),
@@ -363,7 +554,7 @@ async def generate_smart_tip_with_gemini(
         '{"tip": "...", "kategori": "Metodologi / Penulisan / Bimbingan / Riset"}'
     )
 
-    parsed, model_name = await _call_gemini_json(prompt, temperature=0.6)
+    parsed, model_name = await _call_ai_json(prompt, temperature=0.6)
     return {
         "tip": str(parsed.get("tip") or "").strip(),
         "kategori": str(parsed.get("kategori") or "Bimbingan").strip(),

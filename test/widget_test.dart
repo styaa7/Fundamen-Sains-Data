@@ -458,7 +458,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Ulasan & Saran Gemini AI'), findsOneWidget);
+    expect(find.text('Ulasan & Saran AI'), findsOneWidget);
     expect(find.text('gemini-2.5-flash'), findsOneWidget);
     expect(find.text('Objek penelitian spesifik'), findsOneWidget);
     expect(find.text('Tambahkan metrik evaluasi F1-Score'), findsOneWidget);
@@ -502,7 +502,7 @@ void main() {
         home: Scaffold(
           body: AiConsultationHelperCard(
             helper: helper,
-            title: 'Ringkasan Kesiapan Mahasiswa (Gemini AI)',
+            title: 'Ringkasan Kesiapan Mahasiswa (AI)',
             keyPointsLabel: 'Catatan & Verifikasi Penting:',
             recommendationPrefix: 'Rekomendasi sebelum ACC',
           ),
@@ -510,7 +510,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Ringkasan Kesiapan Mahasiswa (Gemini AI)'), findsOneWidget);
+    expect(find.text('Ringkasan Kesiapan Mahasiswa (AI)'), findsOneWidget);
     expect(find.text('Dataset 1200 baris tervalidasi'), findsOneWidget);
     expect(
       find.text('Rekomendasi sebelum ACC: Cek pembagian data latih dan uji.'),

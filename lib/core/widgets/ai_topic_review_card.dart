@@ -44,7 +44,7 @@ class AiTopicReviewCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Ulasan & Saran Gemini AI',
+                  'Ulasan & Saran AI',
                   style: AppTheme.displayFont(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

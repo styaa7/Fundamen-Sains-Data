@@ -550,7 +550,7 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
             label: Text(
               _isLoadingAiSummary
                   ? 'Meringkas Riwayat Bimbingan...'
-                  : 'Ringkas Kesiapan & Riwayat Bimbingan (Gemini AI)',
+                  : 'Ringkas Kesiapan & Riwayat Bimbingan (AI)',
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -569,7 +569,7 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
         else
           AiConsultationHelperCard(
             helper: _lecturerAiSummary!,
-            title: 'Ringkasan Kesiapan Mahasiswa (Gemini AI)',
+            title: 'Ringkasan Kesiapan Mahasiswa (AI)',
             keyPointsLabel: 'Catatan & Verifikasi Penting:',
             recommendationPrefix: 'Rekomendasi sebelum ACC',
           ),

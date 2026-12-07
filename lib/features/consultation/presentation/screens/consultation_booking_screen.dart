@@ -134,7 +134,7 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
         });
         AppSnackBar.success(
           context,
-          'Draf agenda bimbingan disusun oleh Gemini AI.',
+          'Draf agenda bimbingan disusun oleh AI.',
         );
       }
     } catch (e) {
@@ -513,7 +513,7 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                 const SizedBox(height: 12),
                 AiConsultationHelperCard(
                   helper: _agendaHelper!,
-                  title: 'Poin Diskusi & Persiapan (Gemini AI)',
+                  title: 'Poin Diskusi & Persiapan (AI)',
                   keyPointsLabel: 'Poin yang Sebaiknya Dibahas:',
                   recommendationPrefix: 'Siapkan berkas',
                 ),

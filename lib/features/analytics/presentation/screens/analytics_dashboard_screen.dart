@@ -524,7 +524,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
   Future<void> _reviewWithGemini() async {
     final title = _titleCtrl.text.trim();
     if (title.length < 5) {
-      setState(() => _error = 'Judul minimal 5 karakter untuk ulasan Gemini AI');
+      setState(() => _error = 'Judul minimal 5 karakter untuk ulasan AI');
       return;
     }
     setState(() {
@@ -621,7 +621,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
                   )
                 : const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.accent),
             label: Text(
-              _loadingAi ? 'Meminta Ulasan Gemini AI...' : 'Pertajam Topik & Judul (Gemini AI)',
+              _loadingAi ? 'Meminta Ulasan AI...' : 'Pertajam Topik & Judul (AI)',
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
@@ -648,7 +648,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
             review: _aiReview!,
             onApplyTitle: (newTitle) {
               setState(() => _titleCtrl.text = newTitle);
-              AppSnackBar.success(context, 'Judul diperbarui dari saran Gemini AI.');
+              AppSnackBar.success(context, 'Judul diperbarui dari saran AI.');
             },
           ),
           const SizedBox(height: 14),

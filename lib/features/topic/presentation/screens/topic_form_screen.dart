@@ -245,7 +245,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     if (title.length < 5) {
       AppSnackBar.info(
         context,
-        'Ketik judul minimal 5 karakter terlebih dahulu untuk ulasan Gemini AI.',
+        'Ketik judul minimal 5 karakter terlebih dahulu untuk ulasan AI.',
       );
       return;
     }
@@ -271,14 +271,14 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         });
         AppSnackBar.success(
           context,
-          'Ulasan & alternatif judul dari Gemini AI siap ditinjau.',
+          'Ulasan & alternatif judul dari AI siap ditinjau.',
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isReviewingGemini = false;
-          _geminiError = 'Gagal memuat ulasan Gemini AI: $e';
+          _geminiError = 'Gagal memuat ulasan AI: $e';
         });
       }
     }
@@ -823,10 +823,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   ),
             label: Text(
               _isReviewingGemini
-                  ? 'Meminta Ulasan Gemini AI...'
+                  ? 'Meminta Ulasan AI...'
                   : (_aiReview != null
-                      ? 'Perbarui Ulasan Gemini AI'
-                      : 'Pertajam Topik & Judul (Gemini AI)'),
+                      ? 'Perbarui Ulasan AI'
+                      : 'Pertajam Topik & Judul (AI)'),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -879,7 +879,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 });
                 AppSnackBar.success(
                   context,
-                  'Judul usulan diperbarui dari saran Gemini AI.',
+                  'Judul usulan diperbarui dari saran AI.',
                 );
               },
             ),

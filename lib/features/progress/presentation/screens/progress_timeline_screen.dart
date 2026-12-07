@@ -844,8 +844,8 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                   ),
             label: Text(
               _isLoadingCoach
-                  ? 'Menyusun Rencana Aksi Gemini AI...'
-                  : 'Susun Rencana Aksi Minggu Ini (Gemini AI)',
+                  ? 'Menyusun Rencana Aksi AI...'
+                  : 'Susun Rencana Aksi Minggu Ini (AI)',
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
