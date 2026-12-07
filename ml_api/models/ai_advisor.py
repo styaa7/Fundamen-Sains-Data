@@ -1,7 +1,8 @@
 """
 SkripsiFlow Gemini AI Advisor — Integrasi LLM Terpusat.
 
-Menyediakan helper bersama `_call_gemini_json` dan fungsi khusus untuk:
+Menyediakan helper bersama `_call_gemini_json` (dengan auto-discovery model aktif
+saat model default mengalami 404 / deprecation) untuk:
   1. Pra-review & alternatif judul topik skripsi
   2. AI Action Plan Coach (rencana kerja mingguan sesuai tahap & risiko ML)
   3. AI Agenda Konsultasi Mahasiswa & Ringkasan Bimbingan Dosen
@@ -10,9 +11,20 @@ Menyediakan helper bersama `_call_gemini_json` dan fungsi khusus untuk:
 
 import json
 import os
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
+
+_DEFAULT_MODEL_CANDIDATES: List[str] = [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+]
+
+_cached_active_model: Optional[str] = None
 
 
 class AiAdvisorError(Exception):
@@ -42,11 +54,72 @@ def _str_list(data: Dict[str, Any], key: str) -> List[str]:
     return [str(item).strip() for item in val if str(item).strip()]
 
 
+def _extract_google_error(response: httpx.Response) -> str:
+    try:
+        data = response.json()
+        err = data.get("error")
+        if isinstance(err, dict) and err.get("message"):
+            return str(err["message"]).strip()
+    except Exception:
+        pass
+    return f"HTTP {response.status_code}"
+
+
+def _is_usable_text_model(name: str, methods: List[str]) -> bool:
+    if "generateContent" not in methods:
+        return False
+    lower = name.lower()
+    blocked_tokens = ("image", "tts", "audio", "live", "embedding", "veo", "robotics", "computer-use")
+    return not any(tok in lower for tok in blocked_tokens)
+
+
+async def _discover_active_flash_model(
+    client: httpx.AsyncClient,
+    api_key: str,
+) -> Optional[str]:
+    try:
+        resp = await client.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            params={"key": api_key},
+        )
+        if resp.status_code >= 400:
+            return None
+        models = resp.json().get("models", [])
+    except Exception:
+        return None
+
+    flash_candidates: List[str] = []
+    other_candidates: List[str] = []
+    for entry in models:
+        raw_name = str(entry.get("name") or "")
+        short_name = raw_name.removeprefix("models/").strip()
+        methods = entry.get("supportedGenerationMethods") or []
+        if not short_name or not _is_usable_text_model(short_name, methods):
+            continue
+        lower = short_name.lower()
+        if "flash" in lower:
+            # Utamakan flash stabil di atas lite / preview
+            if "lite" not in lower and "preview" not in lower and "exp" not in lower:
+                flash_candidates.insert(0, short_name)
+            else:
+                flash_candidates.append(short_name)
+        elif "gemini" in lower:
+            other_candidates.append(short_name)
+
+    if flash_candidates:
+        return flash_candidates[0]
+    if other_candidates:
+        return other_candidates[0]
+    return None
+
+
 async def _call_gemini_json(
     prompt: str,
     *,
     temperature: float = 0.4,
 ) -> Tuple[Dict[str, Any], str]:
+    global _cached_active_model
+
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise AiAdvisorError(
@@ -54,11 +127,11 @@ async def _call_gemini_json(
             status_code=503,
         )
 
-    model_name = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
-    endpoint = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model_name}:generateContent"
-    )
+    env_model = (os.getenv("GEMINI_MODEL") or "").strip().removeprefix("models/")
+    candidates: List[str] = []
+    for m in [env_model, _cached_active_model, *_DEFAULT_MODEL_CANDIDATES]:
+        if m and m not in candidates:
+            candidates.append(m)
 
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -68,13 +141,37 @@ async def _call_gemini_json(
         },
     }
 
+    response: Optional[httpx.Response] = None
+    used_model = candidates[0]
+
     try:
+        discovered_tried = False
         async with httpx.AsyncClient(timeout=20.0) as client:
-            response = await client.post(
-                endpoint,
-                params={"key": api_key},
-                json=payload,
-            )
+            for model_name in candidates:
+                used_model = model_name
+                endpoint = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model_name}:generateContent"
+                )
+                response = await client.post(
+                    endpoint,
+                    params={"key": api_key},
+                    json=payload,
+                )
+                if response.status_code == 200:
+                    break
+
+                # Coba model fallback lain jika model tidak tersedia (404) atau sedang penuh (429/503)
+                if response.status_code in (404, 429, 503):
+                    if response.status_code == 404 and not discovered_tried:
+                        discovered_tried = True
+                        discovered = await _discover_active_flash_model(client, api_key)
+                        if discovered and discovered not in candidates:
+                            candidates.append(discovered)
+                    continue
+
+                # Error fatal (misal 400/401/403 API key tidak valid) -> hentikan segera
+                break
     except httpx.TimeoutException as exc:
         raise AiAdvisorError(
             "Permintaan ke Gemini API timeout (>20 detik).",
@@ -86,16 +183,21 @@ async def _call_gemini_json(
             status_code=502,
         ) from exc
 
+    assert response is not None
+
     if response.status_code == 429:
         raise AiAdvisorError(
             "Kuota Gemini API sedang penuh (rate limit). Coba beberapa saat lagi.",
             status_code=429,
         )
     if response.status_code >= 400:
+        detail = _extract_google_error(response)
         raise AiAdvisorError(
-            f"Gemini API menolak permintaan (HTTP {response.status_code}). Periksa API key & kuota.",
+            f"Gemini API menolak permintaan (HTTP {response.status_code}): {detail}",
             status_code=502,
         )
+
+    _cached_active_model = used_model
 
     try:
         body = response.json()
@@ -113,7 +215,7 @@ async def _call_gemini_json(
             status_code=502,
         )
 
-    return parsed, model_name
+    return parsed, used_model
 
 
 async def review_topic_with_gemini(

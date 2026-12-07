@@ -589,7 +589,7 @@ class AiTopicReview {
       strengths: _parseStringList(json['kelebihan']),
       improvements: _parseStringList(json['saran_perbaikan']),
       titleSuggestions: _parseStringList(json['alternatif_judul']),
-      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+      model: (json['model'] as String? ?? 'gemini-3.6-flash').trim(),
     );
   }
 }
@@ -612,7 +612,7 @@ class AiStudyPlan {
       mainFocus: (json['fokus_utama'] as String? ?? '').trim(),
       weeklySteps: _parseStringList(json['langkah_minggu_ini']),
       prepForConsultation: (json['siapkan_untuk_bimbingan'] as String? ?? '').trim(),
-      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+      model: (json['model'] as String? ?? 'gemini-3.6-flash').trim(),
     );
   }
 }
@@ -638,7 +638,7 @@ class AiConsultationHelper {
       summary: (json['ringkasan'] as String? ?? '').trim(),
       keyPoints: _parseStringList(json['poin_utama']),
       recommendation: (json['rekomendasi'] as String? ?? '').trim(),
-      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+      model: (json['model'] as String? ?? 'gemini-3.6-flash').trim(),
     );
   }
 }
@@ -658,7 +658,7 @@ class AiSmartTip {
     return AiSmartTip(
       tip: (json['tip'] as String? ?? '').trim(),
       category: (json['kategori'] as String? ?? 'Bimbingan').trim(),
-      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+      model: (json['model'] as String? ?? 'gemini-3.6-flash').trim(),
     );
   }
 }
