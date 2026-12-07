@@ -27,7 +27,13 @@ from models.linear_regression_model import predict as predict_lr
 from models.logistic_regression_model import predict as predict_logr
 from models.naive_bayes_model import predict as predict_nb
 from models.svm_model import predict as predict_svm
-from models.ai_advisor import AiAdvisorError, review_topic_with_gemini
+from models.ai_advisor import (
+    AiAdvisorError,
+    generate_consultation_helper_with_gemini,
+    generate_smart_tip_with_gemini,
+    generate_study_plan_with_gemini,
+    review_topic_with_gemini,
+)
 
 # =============================================================================
 # FastAPI App Setup
@@ -160,6 +166,34 @@ class AiTopicReviewRequest(BaseModel):
     description: Optional[str] = Field("", description="Deskripsi tambahan topik")
 
 
+class AiStudyPlanRequest(BaseModel):
+    thesis_title: str = Field(..., min_length=3, description="Judul skripsi aktif")
+    current_stage_order: int = Field(..., ge=1, le=8)
+    current_stage_name: str = Field(..., min_length=2)
+    overall_progress_percentage: float = Field(0.0, ge=0, le=100)
+    estimated_days_remaining: int = Field(60, ge=0)
+    risk_level: str = Field("LOW")
+    ontime_probability: float = Field(0.8, ge=0, le=1)
+    total_consultations: int = Field(0, ge=0)
+
+
+class AiConsultationHelperRequest(BaseModel):
+    mode: str = Field("student_agenda", pattern="^(student_agenda|lecturer_summary)$")
+    thesis_title: str = Field(..., min_length=3)
+    current_stage_order: int = Field(1, ge=1, le=8)
+    current_stage_name: str = Field("Pengajuan Topik")
+    progress_percentage: float = Field(0.0, ge=0, le=100)
+    recent_notes: list[str] = Field(default_factory=list)
+
+
+class AiSmartTipRequest(BaseModel):
+    thesis_title: str = Field("")
+    stage_order: int = Field(1, ge=1, le=8)
+    stage_name: str = Field("Pengajuan Topik")
+    progress_percentage: float = Field(0.0, ge=0, le=100)
+    total_consultations: int = Field(0, ge=0)
+
+
 # =============================================================================
 # API Endpoints
 # =============================================================================
@@ -178,6 +212,9 @@ def root():
             ],
             "ai_assistant": [
                 "POST /ai/review-topic",
+                "POST /ai/study-plan",
+                "POST /ai/consultation-helper",
+                "POST /ai/smart-tip",
             ],
             "info": [
                 "GET /models/metrics",
@@ -255,6 +292,42 @@ async def ai_review_topic(request: AiTopicReviewRequest):
         raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
 
 
+@app.post("/ai/study-plan", tags=["AI Assistant"])
+async def ai_study_plan(request: AiStudyPlanRequest):
+    """✨ Gemini AI Coach — Rencana Aksi Mingguan Skripsi."""
+    try:
+        data = await generate_study_plan_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI study plan error: {str(exc)}")
+
+
+@app.post("/ai/consultation-helper", tags=["AI Assistant"])
+async def ai_consultation_helper(request: AiConsultationHelperRequest):
+    """✨ Gemini AI — Susun Agenda Konsultasi Mahasiswa & Ringkasan Dosen."""
+    try:
+        data = await generate_consultation_helper_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI consultation helper error: {str(exc)}")
+
+
+@app.post("/ai/smart-tip", tags=["AI Assistant"])
+async def ai_smart_tip(request: AiSmartTipRequest):
+    """✨ Gemini AI — Smart Tip Kontekstual Skripsi."""
+    try:
+        data = await generate_smart_tip_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI smart tip error: {str(exc)}")
+
+
 @app.post("/predict/ontime-risk", tags=["Predictions"])
 def predict_ontime_risk(request: OntimeRiskRequest):
     """
@@ -321,6 +394,42 @@ async def ai_review_topic(request: AiTopicReviewRequest):
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
+
+
+@app.post("/ai/study-plan", tags=["AI Assistant"])
+async def ai_study_plan(request: AiStudyPlanRequest):
+    """✨ Gemini AI Coach — Rencana Aksi Mingguan Skripsi."""
+    try:
+        data = await generate_study_plan_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI study plan error: {str(exc)}")
+
+
+@app.post("/ai/consultation-helper", tags=["AI Assistant"])
+async def ai_consultation_helper(request: AiConsultationHelperRequest):
+    """✨ Gemini AI — Susun Agenda Konsultasi Mahasiswa & Ringkasan Dosen."""
+    try:
+        data = await generate_consultation_helper_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI consultation helper error: {str(exc)}")
+
+
+@app.post("/ai/smart-tip", tags=["AI Assistant"])
+async def ai_smart_tip(request: AiSmartTipRequest):
+    """✨ Gemini AI — Smart Tip Kontekstual Skripsi."""
+    try:
+        data = await generate_smart_tip_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI smart tip error: {str(exc)}")
 
 
 @app.post("/predict/topic-quality", tags=["Predictions"])
@@ -391,6 +500,42 @@ async def ai_review_topic(request: AiTopicReviewRequest):
         raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
 
 
+@app.post("/ai/study-plan", tags=["AI Assistant"])
+async def ai_study_plan(request: AiStudyPlanRequest):
+    """✨ Gemini AI Coach — Rencana Aksi Mingguan Skripsi."""
+    try:
+        data = await generate_study_plan_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI study plan error: {str(exc)}")
+
+
+@app.post("/ai/consultation-helper", tags=["AI Assistant"])
+async def ai_consultation_helper(request: AiConsultationHelperRequest):
+    """✨ Gemini AI — Susun Agenda Konsultasi Mahasiswa & Ringkasan Dosen."""
+    try:
+        data = await generate_consultation_helper_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI consultation helper error: {str(exc)}")
+
+
+@app.post("/ai/smart-tip", tags=["AI Assistant"])
+async def ai_smart_tip(request: AiSmartTipRequest):
+    """✨ Gemini AI — Smart Tip Kontekstual Skripsi."""
+    try:
+        data = await generate_smart_tip_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI smart tip error: {str(exc)}")
+
+
 @app.post("/predict/topic-category", tags=["Predictions"])
 def predict_topic_category(request: TopicCategoryRequest):
     """
@@ -457,6 +602,42 @@ async def ai_review_topic(request: AiTopicReviewRequest):
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
+
+
+@app.post("/ai/study-plan", tags=["AI Assistant"])
+async def ai_study_plan(request: AiStudyPlanRequest):
+    """✨ Gemini AI Coach — Rencana Aksi Mingguan Skripsi."""
+    try:
+        data = await generate_study_plan_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI study plan error: {str(exc)}")
+
+
+@app.post("/ai/consultation-helper", tags=["AI Assistant"])
+async def ai_consultation_helper(request: AiConsultationHelperRequest):
+    """✨ Gemini AI — Susun Agenda Konsultasi Mahasiswa & Ringkasan Dosen."""
+    try:
+        data = await generate_consultation_helper_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI consultation helper error: {str(exc)}")
+
+
+@app.post("/ai/smart-tip", tags=["AI Assistant"])
+async def ai_smart_tip(request: AiSmartTipRequest):
+    """✨ Gemini AI — Smart Tip Kontekstual Skripsi."""
+    try:
+        data = await generate_smart_tip_with_gemini(**request.model_dump())
+        return {"success": True, "data": data}
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI smart tip error: {str(exc)}")
 
 
 @app.get("/models/metrics", tags=["Model Info"])

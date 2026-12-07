@@ -41,6 +41,9 @@ class _StudentDashboardScreenState
   bool _isLoadingTopic = true;
   ThesisMlSummary? _mlSummary;
   bool _isLoadingMl = false;
+  String? _aiTipText;
+  String? _aiTipCategory;
+  bool _isLoadingAiTip = false;
   SupabaseService? _supabaseService;
   RealtimeChannel? _realtimeChannel;
 
@@ -2809,14 +2812,59 @@ class _StudentDashboardScreenState
     );
   }
 
-  // 7. SMART TIPS ROTATOR
+  Future<void> _fetchContextualAiTip() async {
+    if (_isLoadingAiTip) return;
+    final title = _studentThesis?.title ?? _latestTopic?.title ?? '';
+    final stageIdx = (_currentStageOrder - 1).clamp(0, _stages.length - 1);
+    final stageName = _stages[stageIdx]['name'] as String;
+
+    setState(() => _isLoadingAiTip = true);
+    try {
+      final res = await ref.read(mlApiServiceProvider).generateSmartTipWithAi(
+            thesisTitle: title,
+            stageOrder: _currentStageOrder,
+            stageName: stageName,
+            progressPercentage: _overallProgress * 100,
+            totalConsultations: _consultations.length,
+          );
+      if (mounted && res.tip.isNotEmpty) {
+        setState(() {
+          _aiTipText = res.tip;
+          _aiTipCategory = res.category;
+          _isLoadingAiTip = false;
+        });
+      } else if (mounted) {
+        setState(() => _isLoadingAiTip = false);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingAiTip = false);
+        AppSnackBar.info(
+          context,
+          'Tip AI belum tersedia saat ini ($e). Menampilkan tip lokal.',
+        );
+      }
+    }
+  }
+
+  // 7. SMART TIPS ROTATOR (Lokal + Gemini AI Kontekstual)
   Widget _buildSmartTipCard() {
+    final isAiTip = _aiTipText != null && _aiTipText!.isNotEmpty;
+    final headerText = isAiTip
+        ? 'Tips AI • ${_aiTipCategory ?? 'Skripsi'}'
+        : 'Tips Tahap $_currentStageOrder • Bimbingan';
+    final displayTip =
+        isAiTip ? _aiTipText! : _tips[_currentTipIndex].replaceFirst('💡 ', '');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight,
+        color: isAiTip ? AppColors.accentLight : AppColors.primaryLight,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: (isAiTip ? AppColors.accent : AppColors.primary)
+              .withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2827,8 +2875,13 @@ class _StudentDashboardScreenState
               color: AppColors.white,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.lightbulb_outline_rounded,
-                color: AppColors.primary, size: 18),
+            child: Icon(
+              isAiTip
+                  ? Icons.auto_awesome_rounded
+                  : Icons.lightbulb_outline_rounded,
+              color: isAiTip ? AppColors.accent : AppColors.primary,
+              size: 18,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2840,13 +2893,63 @@ class _StudentDashboardScreenState
                   children: [
                     Expanded(
                       child: Text(
-                        'Tips Tahap $_currentStageOrder • Bimbingan',
+                        headerText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: isAiTip
+                              ? AppColors.accent
+                              : AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: _isLoadingAiTip ? null : _fetchContextualAiTip,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.accent.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_isLoadingAiTip)
+                              const SizedBox(
+                                width: 10,
+                                height: 10,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                  color: AppColors.accent,
+                                ),
+                              )
+                            else
+                              const Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 11,
+                                color: AppColors.accent,
+                              ),
+                            const SizedBox(width: 4),
+                            const Text(
+                              'Tip AI',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2854,6 +2957,7 @@ class _StudentDashboardScreenState
                       onTap: () {
                         HapticFeedback.selectionClick();
                         setState(() {
+                          _aiTipText = null;
                           _currentTipIndex =
                               (_currentTipIndex + 1) % _tips.length;
                         });
@@ -2879,8 +2983,8 @@ class _StudentDashboardScreenState
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
                   child: Text(
-                    _tips[_currentTipIndex].replaceFirst('💡 ', ''),
-                    key: ValueKey<int>(_currentTipIndex),
+                    displayTip,
+                    key: ValueKey<String>(displayTip),
                     style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.slate700,

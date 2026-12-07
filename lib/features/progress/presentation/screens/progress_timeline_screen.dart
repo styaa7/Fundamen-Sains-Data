@@ -30,13 +30,16 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   Thesis? _thesis;
   TopicSubmission? _latestTopic;
 
-  // ML State (Linear Regression & Logistic Regression)
+  // ML State (Linear Regression & Logistic Regression) + Gemini AI Coach
   bool _isLoadingMl = false;
   CompletionTimePrediction? _completionPrediction;
   OntimeRiskPrediction? _ontimePrediction;
   String? _mlError;
   int _totalConsultations = 0;
   int _daysSinceStart = 0;
+  AiStudyPlan? _studyPlan;
+  bool _isLoadingCoach = false;
+  String? _coachError;
   SupabaseService? _supabaseService;
   RealtimeChannel? _realtimeChannel;
 
@@ -768,6 +771,201 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                     '${(_thesis?.overallProgressPercentage ?? 0).toStringAsFixed(0)}%',
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildAiActionCoachSection(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _generateStudyPlan() async {
+    final thesis = _thesis;
+    if (thesis == null) return;
+    final stageIdx =
+        (thesis.currentStageOrder - 1).clamp(0, _defaultStageNames.length - 1);
+    final stageName = _defaultStageNames[stageIdx];
+
+    setState(() {
+      _isLoadingCoach = true;
+      _coachError = null;
+    });
+
+    try {
+      final mlApi = ref.read(mlApiServiceProvider);
+      final plan = await mlApi.generateStudyPlanWithAi(
+        thesisTitle: thesis.title,
+        currentStageOrder: thesis.currentStageOrder,
+        currentStageName: stageName,
+        overallProgressPercentage: thesis.overallProgressPercentage,
+        estimatedDaysRemaining: _completionPrediction?.predictedDays.round() ?? 60,
+        riskLevel: _ontimePrediction?.riskLevel ?? 'LOW',
+        ontimeProbability: _ontimePrediction?.probabilityOnTime ?? 0.85,
+        totalConsultations: _totalConsultations,
+      );
+      if (mounted) {
+        setState(() {
+          _studyPlan = plan;
+          _isLoadingCoach = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoadingCoach = false;
+          _coachError = 'Gagal memuat rencana aksi AI: $e';
+        });
+      }
+    }
+  }
+
+  Widget _buildAiActionCoachSection() {
+    if (_studyPlan == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _isLoadingCoach ? null : _generateStudyPlan,
+            icon: _isLoadingCoach
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.accent,
+                    ),
+                  )
+                : const Icon(
+                    Icons.checklist_rtl_rounded,
+                    size: 17,
+                    color: AppColors.accent,
+                  ),
+            label: Text(
+              _isLoadingCoach
+                  ? 'Menyusun Rencana Aksi Gemini AI...'
+                  : 'Susun Rencana Aksi Minggu Ini (Gemini AI)',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.accentLight,
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+              side: BorderSide(color: AppColors.accent.withValues(alpha: 0.28)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
+          ),
+          if (_coachError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _coachError!,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.danger),
+            ),
+          ],
+        ],
+      );
+    }
+
+    final plan = _studyPlan!;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.accentLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, size: 15, color: AppColors.accent),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'AI Action Plan Coach • Minggu Ini',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: _isLoadingCoach ? null : _generateStudyPlan,
+                borderRadius: BorderRadius.circular(8),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.refresh_rounded, size: 15, color: AppColors.accent),
+                ),
+              ),
+            ],
+          ),
+          if (plan.mainFocus.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              plan.mainFocus,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.slate800,
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (plan.weeklySteps.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...plan.weeklySteps.asMap().entries.map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${entry.key + 1}.',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            entry.value,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.slate800,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+          if (plan.prepForConsultation.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Siapkan bimbingan: ${plan.prepForConsultation}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate700,
+                ),
               ),
             ),
           ],

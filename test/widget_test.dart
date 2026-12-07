@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skripsiflow/app/theme/app_theme.dart';
 import 'package:skripsiflow/core/services/ml_api_service.dart';
+import 'package:skripsiflow/core/widgets/ai_consultation_helper_card.dart';
 import 'package:skripsiflow/core/widgets/ai_topic_review_card.dart';
 import 'package:skripsiflow/core/widgets/app_button.dart';
 import 'package:skripsiflow/core/widgets/bento_shell.dart';
@@ -467,6 +468,53 @@ void main() {
     expect(
       appliedTitle,
       'Klasifikasi Sentimen Berbasis IndoBERT pada Ulasan Kampus',
+    );
+  });
+
+  testWidgets('AiConsultationHelperCard, AiStudyPlan, and AiSmartTip parse and render cleanly',
+      (WidgetTester tester) async {
+    final plan = AiStudyPlan.fromJson({
+      'fokus_utama': 'Selesaikan validasi dataset minggu ini.',
+      'langkah_minggu_ini': ['Bersihkan data duplikat', 'Latih model baseline'],
+      'siapkan_untuk_bimbingan': 'Bawa tabel evaluasi akurasi awal.',
+      'model': 'gemini-2.5-flash',
+    });
+    expect(plan.weeklySteps.length, 2);
+
+    final tip = AiSmartTip.fromJson({
+      'tip': 'Dokumentasikan metrik evaluasi setiap eksperimen sebelum bimbingan.',
+      'kategori': 'Riset',
+      'model': 'gemini-2.5-flash',
+    });
+    expect(tip.category, 'Riset');
+
+    final helper = AiConsultationHelper.fromJson({
+      'mode': 'lecturer_summary',
+      'ringkasan': 'Mahasiswa siap melanjutkan analisis data.',
+      'poin_utama': ['Dataset 1200 baris tervalidasi', 'Baseline akurasi 84%'],
+      'rekomendasi': 'Cek pembagian data latih dan uji.',
+      'model': 'gemini-2.5-flash',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: AiConsultationHelperCard(
+            helper: helper,
+            title: 'Ringkasan Kesiapan Mahasiswa (Gemini AI)',
+            keyPointsLabel: 'Catatan & Verifikasi Penting:',
+            recommendationPrefix: 'Rekomendasi sebelum ACC',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Ringkasan Kesiapan Mahasiswa (Gemini AI)'), findsOneWidget);
+    expect(find.text('Dataset 1200 baris tervalidasi'), findsOneWidget);
+    expect(
+      find.text('Rekomendasi sebelum ACC: Cek pembagian data latih dan uji.'),
+      findsOneWidget,
     );
   });
 }

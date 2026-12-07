@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/services/ml_api_service.dart';
+import '../../../../core/widgets/ai_consultation_helper_card.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -19,6 +22,8 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
     with SingleTickerProviderStateMixin {
   late Map<String, dynamic> _currentThesis;
   late TabController _tabController;
+  bool _isLoadingAiSummary = false;
+  AiConsultationHelper? _lecturerAiSummary;
 
   static const List<String> _stageNames = [
     'Pengajuan Topik',
@@ -70,6 +75,65 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _summarizeConsultationWithAi() async {
+    if (_isLoadingAiSummary) return;
+    setState(() => _isLoadingAiSummary = true);
+
+    try {
+      final service = ref.read(supabaseServiceProvider);
+      final mlApi = ref.read(mlApiServiceProvider);
+      final studentId = _currentThesis['student_id'] as String? ?? '';
+      final thesisTitle = _currentThesis['title'] as String? ?? 'Skripsi Mahasiswa';
+      final stageOrder = _currentThesis['current_stage_order'] as int? ?? 1;
+      final stageIdx = (stageOrder - 1).clamp(0, _stageNames.length - 1);
+      final progressPct =
+          (_currentThesis['overall_progress_percentage'] as num?)?.toDouble() ??
+              0.0;
+
+      final recentNotes = <String>[];
+      final stages = (_currentThesis['thesis_progress'] as List<dynamic>?) ?? [];
+      for (final s in stages) {
+        final notes = (s['student_notes'] as String? ?? '').trim();
+        if (notes.isNotEmpty) {
+          recentNotes.add('Tahap ${s['stage_order']}: $notes');
+        }
+      }
+
+      if (studentId.isNotEmpty) {
+        final consults = await service.fetchConsultations(studentId: studentId);
+        for (final c in consults.take(4)) {
+          final fb = (c.note?.feedback ?? c.note?.lecturerNotes ?? '').trim();
+          if (fb.isNotEmpty) {
+            recentNotes.add('Catatan dosen: $fb');
+          } else if (c.agenda.trim().isNotEmpty) {
+            recentNotes.add('Agenda konsultasi: ${c.agenda.trim()}');
+          }
+        }
+      }
+
+      final result = await mlApi.helpConsultationWithAi(
+        mode: 'lecturer_summary',
+        thesisTitle: thesisTitle,
+        currentStageOrder: stageOrder,
+        currentStageName: _stageNames[stageIdx],
+        progressPercentage: progressPct,
+        recentNotes: recentNotes,
+      );
+
+      if (mounted) {
+        setState(() {
+          _lecturerAiSummary = result;
+          _isLoadingAiSummary = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingAiSummary = false);
+        AppSnackBar.error(context, 'Gagal meringkas bimbingan AI: $e');
+      }
+    }
   }
 
   Future<void> _showApproveStageDialog() async {
@@ -464,6 +528,51 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
             ],
           ),
         ),
+        const SizedBox(height: 14),
+
+        if (_lecturerAiSummary == null)
+          OutlinedButton.icon(
+            onPressed: _isLoadingAiSummary ? null : _summarizeConsultationWithAi,
+            icon: _isLoadingAiSummary
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.accent,
+                    ),
+                  )
+                : const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 17,
+                    color: AppColors.accent,
+                  ),
+            label: Text(
+              _isLoadingAiSummary
+                  ? 'Meringkas Riwayat Bimbingan...'
+                  : 'Ringkas Kesiapan & Riwayat Bimbingan (Gemini AI)',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.accentLight,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+              side: BorderSide(color: AppColors.accent.withValues(alpha: 0.28)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          )
+        else
+          AiConsultationHelperCard(
+            helper: _lecturerAiSummary!,
+            title: 'Ringkasan Kesiapan Mahasiswa (Gemini AI)',
+            keyPointsLabel: 'Catatan & Verifikasi Penting:',
+            recommendationPrefix: 'Rekomendasi sebelum ACC',
+          ),
         const SizedBox(height: 16),
 
         const Row(

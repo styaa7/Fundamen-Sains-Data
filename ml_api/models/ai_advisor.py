@@ -1,13 +1,16 @@
 """
-SkripsiFlow Gemini AI Advisor — Integrasi LLM untuk Pra-Review Topik Skripsi.
+SkripsiFlow Gemini AI Advisor — Integrasi LLM Terpusat.
 
-Menggabungkan output model ML klasik (Naive Bayes & SVM) dengan Gemini API
-untuk memberikan saran perbaikan terstruktur dan alternatif judul akademik.
+Menyediakan helper bersama `_call_gemini_json` dan fungsi khusus untuk:
+  1. Pra-review & alternatif judul topik skripsi
+  2. AI Action Plan Coach (rencana kerja mingguan sesuai tahap & risiko ML)
+  3. AI Agenda Konsultasi Mahasiswa & Ringkasan Bimbingan Dosen
+  4. Smart Tips Kontekstual harian di Dashboard Mahasiswa
 """
 
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import httpx
 
@@ -32,16 +35,18 @@ def _extract_json_payload(raw_text: str) -> Dict[str, Any]:
     return json.loads(cleaned)
 
 
-async def review_topic_with_gemini(
+def _str_list(data: Dict[str, Any], key: str) -> List[str]:
+    val = data.get(key)
+    if not isinstance(val, list):
+        return []
+    return [str(item).strip() for item in val if str(item).strip()]
+
+
+async def _call_gemini_json(
+    prompt: str,
     *,
-    title: str,
-    background: str,
-    problem_formulation: str,
-    methodology: str,
-    description: str,
-    ml_quality: Dict[str, Any],
-    ml_category: Dict[str, Any],
-) -> Dict[str, Any]:
+    temperature: float = 0.4,
+) -> tuple[Dict[str, Any], str]:
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise AiAdvisorError(
@@ -55,32 +60,10 @@ async def review_topic_with_gemini(
         f"{model_name}:generateContent"
     )
 
-    prompt = (
-        "Anda adalah dosen pembimbing skripsi di Indonesia yang objektif, konstruktif, dan singkat.\n"
-        "Evaluasi usulan topik skripsi mahasiswa berikut berdasarkan konteks akademik serta hasil "
-        "model Machine Learning internal (Naive Bayes & SVM).\n\n"
-        f"Judul: {title}\n"
-        f"Latar Belakang: {background or '-'}\n"
-        f"Deskripsi: {description or '-'}\n"
-        f"Rumusan Masalah: {problem_formulation or '-'}\n"
-        f"Metodologi: {methodology or '-'}\n\n"
-        f"Hasil ML Kelayakan (Naive Bayes): status={ml_quality.get('predicted_status')}, "
-        f"confidence={ml_quality.get('confidence')}\n"
-        f"Hasil ML Kategori (SVM): kategori={ml_category.get('predicted_category')}, "
-        f"confidence={ml_category.get('confidence')}\n\n"
-        "Balas HANYA JSON valid dengan struktur persis seperti berikut (Bahasa Indonesia):\n"
-        "{\n"
-        '  "ringkasan": "2-3 kalimat evaluasi keseluruhan kelayakan & ketajaman topik",\n'
-        '  "kelebihan": ["poin kelebihan 1", "poin kelebihan 2"],\n'
-        '  "saran_perbaikan": ["langkah perbaikan konkret 1", "langkah perbaikan konkret 2", "langkah perbaikan konkret 3"],\n'
-        '  "alternatif_judul": ["Alternatif Judul Akademik 1", "Alternatif Judul Akademik 2"]\n'
-        "}"
-    )
-
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.4,
+            "temperature": temperature,
             "responseMimeType": "application/json",
         },
     }
@@ -93,9 +76,15 @@ async def review_topic_with_gemini(
                 json=payload,
             )
     except httpx.TimeoutException as exc:
-        raise AiAdvisorError("Permintaan ke Gemini API timeout (>20 detik).", status_code=504) from exc
+        raise AiAdvisorError(
+            "Permintaan ke Gemini API timeout (>20 detik).",
+            status_code=504,
+        ) from exc
     except httpx.HTTPError as exc:
-        raise AiAdvisorError(f"Koneksi ke Gemini API gagal: {exc}", status_code=502) from exc
+        raise AiAdvisorError(
+            f"Koneksi ke Gemini API gagal: {exc}",
+            status_code=502,
+        ) from exc
 
     if response.status_code == 429:
         raise AiAdvisorError(
@@ -118,16 +107,163 @@ async def review_topic_with_gemini(
             status_code=502,
         ) from exc
 
-    def _str_list(key: str) -> list[str]:
-        val = parsed.get(key)
-        if not isinstance(val, list):
-            return []
-        return [str(item).strip() for item in val if str(item).strip()]
+    if not isinstance(parsed, dict):
+        raise AiAdvisorError(
+            "Respons JSON Gemini harus berbentuk objek.",
+            status_code=502,
+        )
 
+    return parsed, model_name
+
+
+async def review_topic_with_gemini(
+    *,
+    title: str,
+    background: str,
+    problem_formulation: str,
+    methodology: str,
+    description: str,
+    ml_quality: Dict[str, Any],
+    ml_category: Dict[str, Any],
+) -> Dict[str, Any]:
+    prompt = (
+        "Anda adalah dosen pembimbing skripsi di Indonesia yang objektif, konstruktif, dan singkat.\n"
+        "Evaluasi usulan topik skripsi mahasiswa berikut berdasarkan konteks akademik serta hasil "
+        "model Machine Learning internal (Naive Bayes & SVM).\n\n"
+        f"Judul: {title}\n"
+        f"Latar Belakang: {background or '-'}\n"
+        f"Deskripsi: {description or '-'}\n"
+        f"Rumusan Masalah: {problem_formulation or '-'}\n"
+        f"Metodologi: {methodology or '-'}\n\n"
+        f"Hasil ML Kelayakan (Naive Bayes): status={ml_quality.get('predicted_status')}, "
+        f"confidence={ml_quality.get('confidence')}\n"
+        f"Hasil ML Kategori (SVM): kategori={ml_category.get('predicted_category')}, "
+        f"confidence={ml_category.get('confidence')}\n\n"
+        "Balas HANYA JSON valid dengan struktur persis seperti berikut (Bahasa Indonesia):\n"
+        "{\n"
+        '  "ringkasan": "2-3 kalimat evaluasi keseluruhan kelayakan & ketajaman topik",\n'
+        '  "kelebihan": ["poin kelebihan 1", "poin kelebihan 2"],\n'
+        '  "saran_perbaikan": ["langkah perbaikan konkret 1", "langkah perbaikan konkret 2", "langkah perbaikan konkret 3"],\n'
+        '  "alternatif_judul": ["Alternatif Judul Akademik 1", "Alternatif Judul Akademik 2"]\n'
+        "}"
+    )
+
+    parsed, model_name = await _call_gemini_json(prompt, temperature=0.4)
     return {
         "ringkasan": str(parsed.get("ringkasan") or "").strip(),
-        "kelebihan": _str_list("kelebihan"),
-        "saran_perbaikan": _str_list("saran_perbaikan"),
-        "alternatif_judul": _str_list("alternatif_judul"),
+        "kelebihan": _str_list(parsed, "kelebihan"),
+        "saran_perbaikan": _str_list(parsed, "saran_perbaikan"),
+        "alternatif_judul": _str_list(parsed, "alternatif_judul"),
+        "model": model_name,
+    }
+
+
+async def generate_study_plan_with_gemini(
+    *,
+    thesis_title: str,
+    current_stage_order: int,
+    current_stage_name: str,
+    overall_progress_percentage: float,
+    estimated_days_remaining: int,
+    risk_level: str,
+    ontime_probability: float,
+    total_consultations: int,
+) -> Dict[str, Any]:
+    prompt = (
+        "Anda adalah AI Academic Coach untuk mahasiswa skripsi di Indonesia.\n"
+        "Susun rencana aksi mingguan yang praktis, realistis, dan memotivasi berdasarkan metrik progres ML.\n\n"
+        f"Judul Skripsi: {thesis_title}\n"
+        f"Tahap Berjalan: Tahap {current_stage_order} dari 8 ({current_stage_name})\n"
+        f"Progres Keseluruhan: {overall_progress_percentage:.1f}%\n"
+        f"Estimasi Selesai (Linear Regression): {estimated_days_remaining} hari\n"
+        f"Risiko Keterlambatan (Logistic Regression): {risk_level} (peluang tepat waktu {ontime_probability * 100:.0f}%)\n"
+        f"Total Konsultasi: {total_consultations} kali\n\n"
+        "Balas HANYA JSON valid (Bahasa Indonesia):\n"
+        "{\n"
+        '  "fokus_utama": "1-2 kalimat strategi utama sesuai tahap dan tingkat risiko saat ini",\n'
+        '  "langkah_minggu_ini": ["Target aksi konkret 1", "Target aksi konkret 2", "Target aksi konkret 3"],\n'
+        '  "siapkan_untuk_bimbingan": "1 kalimat hal terpenting yang perlu dibawa saat konsultasi berikutnya"\n'
+        "}"
+    )
+
+    parsed, model_name = await _call_gemini_json(prompt, temperature=0.4)
+    return {
+        "fokus_utama": str(parsed.get("fokus_utama") or "").strip(),
+        "langkah_minggu_ini": _str_list(parsed, "langkah_minggu_ini"),
+        "siapkan_untuk_bimbingan": str(parsed.get("siapkan_untuk_bimbingan") or "").strip(),
+        "model": model_name,
+    }
+
+
+async def generate_consultation_helper_with_gemini(
+    *,
+    mode: str,
+    thesis_title: str,
+    current_stage_order: int,
+    current_stage_name: str,
+    progress_percentage: float,
+    recent_notes: List[str],
+) -> Dict[str, Any]:
+    notes_block = "\n".join(f"- {n}" for n in recent_notes[:6]) if recent_notes else "- Belum ada catatan revisi sebelumnya."
+
+    if mode == "lecturer_summary":
+        prompt = (
+            "Anda adalah asisten akademik untuk Dosen Pembimbing skripsi di Indonesia.\n"
+            "Ringkas kesiapan mahasiswa berdasarkan tahap berjalan dan riwayat catatan revisi agar dosen cepat mengambil keputusan ACC tahap.\n\n"
+            f"Judul Skripsi: {thesis_title}\n"
+            f"Tahap Berjalan: Tahap {current_stage_order}/8 — {current_stage_name} ({progress_percentage:.0f}%)\n"
+            f"Riwayat Catatan & Bimbingan:\n{notes_block}\n\n"
+            "Balas HANYA JSON valid (Bahasa Indonesia):\n"
+            "{\n"
+            '  "ringkasan": "2 kalimat ringkasan posisi progres mahasiswa saat ini",\n'
+            '  "poin_utama": ["Poin verifikasi / temuan penting 1", "Poin verifikasi 2", "Poin verifikasi 3"],\n'
+            '  "rekomendasi": "1 kalimat rekomendasi hal yang dicek dosen sebelum menyetujui kenaikan tahap"\n'
+            "}"
+        )
+    else:
+        prompt = (
+            "Anda membantu mahasiswa menyusun draf agenda bimbingan skripsi yang sopan, padat, dan siap dikirim ke dosen pembimbing.\n\n"
+            f"Judul Skripsi: {thesis_title}\n"
+            f"Tahap Berjalan: Tahap {current_stage_order}/8 — {current_stage_name} ({progress_percentage:.0f}%)\n"
+            f"Konteks/Catatan Terakhir:\n{notes_block}\n\n"
+            "Balas HANYA JSON valid (Bahasa Indonesia):\n"
+            "{\n"
+            '  "ringkasan": "2-3 kalimat draf agenda siap pakai di kolom Pengajuan Konsultasi",\n'
+            '  "poin_utama": ["Pertanyaan/topik diskusi 1", "Pertanyaan/topik diskusi 2", "Pertanyaan/topik diskusi 3"],\n'
+            '  "rekomendasi": "Lampiran atau draf yang sebaiknya disiapkan sebelum bertemu dosen"\n'
+            "}"
+        )
+
+    parsed, model_name = await _call_gemini_json(prompt, temperature=0.45)
+    return {
+        "mode": mode,
+        "ringkasan": str(parsed.get("ringkasan") or "").strip(),
+        "poin_utama": _str_list(parsed, "poin_utama"),
+        "rekomendasi": str(parsed.get("rekomendasi") or "").strip(),
+        "model": model_name,
+    }
+
+
+async def generate_smart_tip_with_gemini(
+    *,
+    thesis_title: str,
+    stage_order: int,
+    stage_name: str,
+    progress_percentage: float,
+    total_consultations: int,
+) -> Dict[str, Any]:
+    prompt = (
+        "Berikan 1 tip harian skripsi yang sangat spesifik, praktis, dan singkat (maksimal 25 kata) "
+        "dalam Bahasa Indonesia tanpa emoji sesuai konteks mahasiswa:\n"
+        f"Judul: {thesis_title or 'Belum ada judul tetap'}\n"
+        f"Tahap: {stage_order}/8 ({stage_name}), Progres {progress_percentage:.0f}%, Konsultasi {total_consultations}x\n\n"
+        "Balas HANYA JSON valid:\n"
+        '{"tip": "...", "kategori": "Metodologi / Penulisan / Bimbingan / Riset"}'
+    )
+
+    parsed, model_name = await _call_gemini_json(prompt, temperature=0.6)
+    return {
+        "tip": str(parsed.get("tip") or "").strip(),
+        "kategori": str(parsed.get("kategori") or "Bimbingan").strip(),
         "model": model_name,
     }

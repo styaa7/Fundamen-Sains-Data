@@ -151,6 +151,73 @@ class MlApiService {
     return AiTopicReview.fromJson(response['data'] as Map<String, dynamic>);
   }
 
+  /// Rencana aksi mingguan berbasis konteks progres & risiko ML.
+  Future<AiStudyPlan> generateStudyPlanWithAi({
+    required String thesisTitle,
+    required int currentStageOrder,
+    required String currentStageName,
+    required double overallProgressPercentage,
+    required int estimatedDaysRemaining,
+    required String riskLevel,
+    required double ontimeProbability,
+    required int totalConsultations,
+  }) async {
+    final response = await _post('/ai/study-plan', {
+      'thesis_title': thesisTitle,
+      'current_stage_order': currentStageOrder,
+      'current_stage_name': currentStageName,
+      'overall_progress_percentage': overallProgressPercentage,
+      'estimated_days_remaining': estimatedDaysRemaining,
+      'risk_level': riskLevel,
+      'ontime_probability': ontimeProbability,
+      'total_consultations': totalConsultations,
+    });
+
+    return AiStudyPlan.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
+  /// Draf agenda konsultasi (mahasiswa) atau ringkasan kesiapan bimbingan (dosen).
+  Future<AiConsultationHelper> helpConsultationWithAi({
+    required String mode,
+    required String thesisTitle,
+    required int currentStageOrder,
+    required String currentStageName,
+    required double progressPercentage,
+    List<String> recentNotes = const [],
+  }) async {
+    final response = await _post('/ai/consultation-helper', {
+      'mode': mode,
+      'thesis_title': thesisTitle,
+      'current_stage_order': currentStageOrder,
+      'current_stage_name': currentStageName,
+      'progress_percentage': progressPercentage,
+      'recent_notes': recentNotes,
+    });
+
+    return AiConsultationHelper.fromJson(
+      response['data'] as Map<String, dynamic>,
+    );
+  }
+
+  /// 1 tip harian kontekstual sesuai judul & tahap skripsi mahasiswa.
+  Future<AiSmartTip> generateSmartTipWithAi({
+    required String thesisTitle,
+    required int stageOrder,
+    required String stageName,
+    required double progressPercentage,
+    required int totalConsultations,
+  }) async {
+    final response = await _post('/ai/smart-tip', {
+      'thesis_title': thesisTitle,
+      'stage_order': stageOrder,
+      'stage_name': stageName,
+      'progress_percentage': progressPercentage,
+      'total_consultations': totalConsultations,
+    });
+
+    return AiSmartTip.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
   // ===========================================================================
   // 5. MODEL METRICS
   // ===========================================================================
@@ -501,20 +568,88 @@ class AiTopicReview {
   });
 
   factory AiTopicReview.fromJson(Map<String, dynamic> json) {
-    List<String> parseList(String key) {
-      final raw = json[key];
-      if (raw is! List) return const [];
-      return raw.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
-    }
-
     return AiTopicReview(
       summary: (json['ringkasan'] as String? ?? '').trim(),
-      strengths: parseList('kelebihan'),
-      improvements: parseList('saran_perbaikan'),
-      titleSuggestions: parseList('alternatif_judul'),
+      strengths: _parseStringList(json['kelebihan']),
+      improvements: _parseStringList(json['saran_perbaikan']),
+      titleSuggestions: _parseStringList(json['alternatif_judul']),
       model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
     );
   }
+}
+
+class AiStudyPlan {
+  final String mainFocus;
+  final List<String> weeklySteps;
+  final String prepForConsultation;
+  final String model;
+
+  AiStudyPlan({
+    required this.mainFocus,
+    required this.weeklySteps,
+    required this.prepForConsultation,
+    required this.model,
+  });
+
+  factory AiStudyPlan.fromJson(Map<String, dynamic> json) {
+    return AiStudyPlan(
+      mainFocus: (json['fokus_utama'] as String? ?? '').trim(),
+      weeklySteps: _parseStringList(json['langkah_minggu_ini']),
+      prepForConsultation: (json['siapkan_untuk_bimbingan'] as String? ?? '').trim(),
+      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+    );
+  }
+}
+
+class AiConsultationHelper {
+  final String mode;
+  final String summary;
+  final List<String> keyPoints;
+  final String recommendation;
+  final String model;
+
+  AiConsultationHelper({
+    required this.mode,
+    required this.summary,
+    required this.keyPoints,
+    required this.recommendation,
+    required this.model,
+  });
+
+  factory AiConsultationHelper.fromJson(Map<String, dynamic> json) {
+    return AiConsultationHelper(
+      mode: (json['mode'] as String? ?? 'student_agenda').trim(),
+      summary: (json['ringkasan'] as String? ?? '').trim(),
+      keyPoints: _parseStringList(json['poin_utama']),
+      recommendation: (json['rekomendasi'] as String? ?? '').trim(),
+      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+    );
+  }
+}
+
+class AiSmartTip {
+  final String tip;
+  final String category;
+  final String model;
+
+  AiSmartTip({
+    required this.tip,
+    required this.category,
+    required this.model,
+  });
+
+  factory AiSmartTip.fromJson(Map<String, dynamic> json) {
+    return AiSmartTip(
+      tip: (json['tip'] as String? ?? '').trim(),
+      category: (json['kategori'] as String? ?? 'Bimbingan').trim(),
+      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
+    );
+  }
+}
+
+List<String> _parseStringList(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
 }
 
 // =============================================================================

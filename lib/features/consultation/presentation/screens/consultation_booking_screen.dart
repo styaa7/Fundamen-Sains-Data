@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/consultation_model.dart';
+import '../../../../core/services/ml_api_service.dart';
 import '../../../../core/utils/app_date_format.dart';
+import '../../../../core/widgets/ai_consultation_helper_card.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/calendar_sync_sheet.dart';
@@ -25,6 +28,8 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
   TimeOfDay _startTime = const TimeOfDay(hour: 10, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 11, minute: 0);
   bool _isLoading = false;
+  bool _isDraftingAgendaAi = false;
+  AiConsultationHelper? _agendaHelper;
   String? _errorMessage;
   List<Map<String, dynamic>> _lecturers = [];
   String? _selectedLecturerId;
@@ -53,6 +58,91 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
   void dispose() {
     _agendaController.dispose();
     super.dispose();
+  }
+
+  Future<void> _draftAgendaWithAi() async {
+    if (_isDraftingAgendaAi) return;
+    setState(() {
+      _isDraftingAgendaAi = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final user = ref.read(authControllerProvider).userProfile;
+      final service = ref.read(supabaseServiceProvider);
+      final mlApi = ref.read(mlApiServiceProvider);
+
+      String thesisTitle = 'Penyusunan Skripsi Mahasiswa';
+      int stageOrder = 1;
+      String stageName = 'Pengajuan Topik';
+      double progressPct = 0.0;
+      final recentNotes = <String>[];
+
+      if (user != null) {
+        final thesis = await service.fetchStudentThesis(user.id);
+        if (thesis != null) {
+          thesisTitle = thesis.title;
+          stageOrder = thesis.currentStageOrder;
+          progressPct = thesis.overallProgressPercentage;
+          final activeStage = thesis.stages
+              .where((s) => s.stageOrder == stageOrder)
+              .toList();
+          if (activeStage.isNotEmpty) {
+            stageName = activeStage.first.stageName;
+            if ((activeStage.first.studentNotes ?? '').trim().isNotEmpty) {
+              recentNotes.add(activeStage.first.studentNotes!.trim());
+            }
+          }
+        } else {
+          final topics = await service.fetchTopics(studentId: user.id);
+          if (topics.isNotEmpty) {
+            thesisTitle = topics.first.title;
+          }
+        }
+
+        final consults = await service.fetchConsultations(studentId: user.id);
+        for (final c in consults.take(3)) {
+          final fb = (c.note?.feedback ?? c.note?.lecturerNotes ?? '').trim();
+          if (fb.isNotEmpty) {
+            recentNotes.add('Catatan dosen: $fb');
+          } else if (c.agenda.trim().isNotEmpty) {
+            recentNotes.add('Agenda sebelumnya: ${c.agenda.trim()}');
+          }
+        }
+      }
+
+      if (_agendaController.text.trim().isNotEmpty) {
+        recentNotes.insert(0, 'Catatan awal mahasiswa: ${_agendaController.text.trim()}');
+      }
+
+      final result = await mlApi.helpConsultationWithAi(
+        mode: 'student_agenda',
+        thesisTitle: thesisTitle,
+        currentStageOrder: stageOrder,
+        currentStageName: stageName,
+        progressPercentage: progressPct,
+        recentNotes: recentNotes,
+      );
+
+      if (mounted) {
+        setState(() {
+          _agendaHelper = result;
+          if (result.summary.isNotEmpty) {
+            _agendaController.text = result.summary;
+          }
+          _isDraftingAgendaAi = false;
+        });
+        AppSnackBar.success(
+          context,
+          'Draf agenda bimbingan disusun oleh Gemini AI.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isDraftingAgendaAi = false);
+        AppSnackBar.error(context, 'Gagal menyusun agenda AI: $e');
+      }
+    }
   }
 
   Future<void> _pickDate() async {
@@ -365,13 +455,69 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
               const SizedBox(height: 16),
 
               // Agenda
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Agenda / Topik Pembahasan Konsultasi',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate800,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _isDraftingAgendaAi ? null : _draftAgendaWithAi,
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppColors.accentLight,
+                      foregroundColor: AppColors.accent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    icon: _isDraftingAgendaAi
+                        ? const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.accent,
+                            ),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded, size: 14),
+                    label: Text(
+                      _isDraftingAgendaAi ? 'Menyusun...' : 'Susun AI',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               AppTextField(
-                label: 'Agenda / Topik Pembahasan Konsultasi',
+                label: '',
                 hint: 'Contoh: Diskusi Bab 3 Metodologi Penelitian dan instrumen kuesioner...',
                 controller: _agendaController,
                 maxLines: 4,
                 validator: (val) => (val == null || val.length < 10) ? 'Agenda minimal 10 karakter' : null,
               ),
+              if (_agendaHelper != null) ...[
+                const SizedBox(height: 12),
+                AiConsultationHelperCard(
+                  helper: _agendaHelper!,
+                  title: 'Poin Diskusi & Persiapan (Gemini AI)',
+                  keyPointsLabel: 'Poin yang Sebaiknya Dibahas:',
+                  recommendationPrefix: 'Siapkan berkas',
+                ),
+              ],
               const SizedBox(height: 28),
 
               AppButton(
