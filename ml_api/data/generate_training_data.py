@@ -15,38 +15,54 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 
 # =============================================================================
-# 1. DATA FOR LINEAR REGRESSION — Prediksi Waktu Penyelesaian Skripsi
+# 1. DATA FOR LINEAR REGRESSION — Prediksi Waktu Penyelesaian Skripsi (4–6 Bulan)
 # =============================================================================
 def generate_completion_time_data(n=500):
     """
+    Calibrated to standard Indonesian S1 thesis duration: 4–6 months (120–180 days).
     Features:
       - current_stage_order (1-8)
       - overall_progress_percentage (0-100)
-      - days_since_start (how many days since thesis started)
+      - days_since_start (elapsed days since thesis started)
       - total_consultations (number of consultations done)
       - total_revisions (number of topic revisions)
-      - avg_days_per_stage (average days spent per completed stage)
+      - avg_days_per_stage (average days per stage, typically ~15-24 days/stage)
     Target:
-      - days_to_complete (number of days until thesis is fully complete)
+      - days_to_complete (remaining days until thesis is fully complete)
     """
     data = []
     for _ in range(n):
         current_stage = np.random.randint(1, 9)
-        progress = np.clip(current_stage * 12.5 + np.random.normal(0, 5), 0, 100)
-        days_since_start = int(current_stage * np.random.uniform(15, 45) + np.random.normal(0, 10))
-        days_since_start = max(7, days_since_start)
-        total_consultations = int(np.random.poisson(current_stage * 1.5))
-        total_revisions = np.random.randint(0, 4)
-        avg_days_per_stage = days_since_start / max(current_stage, 1)
+        progress = np.clip(current_stage * 12.5 + np.random.normal(0, 4), 0, 100)
 
-        # Target: days to complete — inversely related to progress, 
-        # positively related to avg_days_per_stage and revisions
+        # Rata-rata pengerjaan skripsi 4-6 bulan (120-180 hari) -> 15-24 hari per tahap
+        pace_per_stage = np.random.uniform(15.0, 24.0)
+        elapsed_stages = max(0, current_stage - 1)
+        if elapsed_stages == 0:
+            days_since_start = int(np.random.uniform(1, 14))
+        else:
+            days_since_start = int(
+                max(7, elapsed_stages * pace_per_stage + np.random.normal(0, 6))
+            )
+
+        total_consultations = int(np.random.poisson(max(1.0, elapsed_stages * 1.5)))
+        total_revisions = np.random.randint(0, 4)
+
+        # Smoothed pace agar tahap awal tetap realistis di kisaran 15-24 hari/tahap
+        avg_days_per_stage = (days_since_start + 2 * pace_per_stage) / (
+            elapsed_stages + 2
+        )
+
+        # Sisa tahap: jika di tahap 1-2 (~6-7 tahap sisa), hasilnya ~120-175 hari (4-6 bulan)
         remaining_stages = 8 - current_stage
         base_days = remaining_stages * avg_days_per_stage
-        revision_penalty = total_revisions * np.random.uniform(5, 15)
-        consultation_bonus = total_consultations * np.random.uniform(-1, -0.3)
-        noise = np.random.normal(0, 10)
-        days_to_complete = max(0, base_days + revision_penalty + consultation_bonus + noise)
+        revision_penalty = total_revisions * np.random.uniform(4.0, 9.0)
+        consultation_bonus = min(total_consultations, 15) * np.random.uniform(-1.0, -0.3)
+        noise = np.random.normal(0, 6)
+        days_to_complete = max(
+            0.0 if current_stage == 8 else 7.0,
+            base_days + revision_penalty + consultation_bonus + noise,
+        )
 
         data.append({
             "current_stage_order": current_stage,
@@ -65,17 +81,18 @@ def generate_completion_time_data(n=500):
 
 
 # =============================================================================
-# 2. DATA FOR LOGISTIC REGRESSION — Prediksi Kelulusan Tepat Waktu
+# 2. DATA FOR LOGISTIC REGRESSION — Prediksi Kelulusan Tepat Waktu (Target <= 6 Bulan)
 # =============================================================================
 def generate_ontime_prediction_data(n=500):
     """
+    Calibrated to 4-6 months (150-180 days) target completion window.
     Features:
       - current_stage_order (1-8)
       - overall_progress_percentage (0-100)
       - days_since_start
       - consultation_frequency (consultations per month)
       - revision_count
-      - stage_completion_rate (completed stages / expected stages by now)
+      - stage_completion_rate (current_stage / expected_stage_by_now)
       - avg_lecturer_turnaround_days (rata-rata hari tunggu feedback dosen)
     Target:
       - on_time (1 = tepat waktu, 0 = terlambat)
@@ -83,31 +100,32 @@ def generate_ontime_prediction_data(n=500):
     data = []
     for _ in range(n):
         current_stage = np.random.randint(1, 9)
-        progress = np.clip(current_stage * 12.5 + np.random.normal(0, 8), 0, 100)
-        days_since_start = int(np.random.uniform(30, 365))
-        months_elapsed = max(1, days_since_start / 30)
-        total_consultations = int(np.random.poisson(months_elapsed * 1.2))
-        consultation_freq = total_consultations / months_elapsed
+        progress = np.clip(current_stage * 12.5 + np.random.normal(0, 6), 0, 100)
+        days_since_start = int(np.random.uniform(5, 240))
+        months_elapsed = max(0.5, days_since_start / 30.0)
+        total_consultations = int(np.random.poisson(months_elapsed * 1.6))
+        consultation_freq = (
+            1.5
+            if days_since_start < 14 and total_consultations == 0
+            else total_consultations / months_elapsed
+        )
         revision_count = np.random.randint(0, 5)
         avg_lecturer_turnaround_days = round(
             float(np.clip(np.random.gamma(shape=2.2, scale=2.3), 0.5, 21.0)), 1
         )
 
-        # Expected stage based on time elapsed (assume 6 months = 180 days for 8 stages)
-        expected_stage = min(8, int(days_since_start / 22.5) + 1)
-        stage_completion_rate = current_stage / max(expected_stage, 1)
+        # Target standar 5 bulan = 150 hari untuk 8 tahap (~18.75 hari per tahap)
+        expected_stage = min(8, int(days_since_start / 18.75) + 1)
+        stage_completion_rate = min(1.5, current_stage / max(expected_stage, 1))
 
-        # Probability of on-time: high progress, high consultation, low revisions,
-        # high stage completion rate, and fast lecturer feedback turnaround.
-        # Baseline slightly positive (~70% on-time vs ~30% late) to mirror realistic imbalance.
         logit = (
-            0.55 * (progress / 100)
-            + 0.3 * min(consultation_freq, 3) / 3
-            - 0.35 * (revision_count / 4)
-            + 0.65 * min(stage_completion_rate, 1.5)
+            0.35 * (progress / 100.0)
+            + 0.35 * min(consultation_freq, 3.0) / 3.0
+            - 0.30 * (revision_count / 4.0)
+            + 0.90 * (stage_completion_rate - 0.85)
             - 0.45 * (avg_lecturer_turnaround_days / 14.0)
-            - 0.05
-            + np.random.normal(0, 0.15)
+            + 0.25
+            + np.random.normal(0, 0.14)
         )
         prob = 1 / (1 + np.exp(-logit * 5))
         on_time = 1 if prob > 0.5 else 0

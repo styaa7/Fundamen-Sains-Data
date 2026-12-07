@@ -10,6 +10,8 @@ class UserProfile {
   final String? avatarUrl;
   final String? faculty;
   final String? studyProgram;
+  final String? academicYear;
+  final String? department;
 
   UserProfile({
     required this.id,
@@ -21,6 +23,8 @@ class UserProfile {
     this.avatarUrl,
     this.faculty,
     this.studyProgram,
+    this.academicYear,
+    this.department,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -32,6 +36,14 @@ class UserProfile {
       studentMap = studentData;
     }
 
+    final lecturerData = json['lecturers'];
+    Map<String, dynamic>? lecturerMap;
+    if (lecturerData is List && lecturerData.isNotEmpty) {
+      lecturerMap = lecturerData.first as Map<String, dynamic>?;
+    } else if (lecturerData is Map<String, dynamic>) {
+      lecturerMap = lecturerData;
+    }
+
     return UserProfile(
       id: json['id'] as String,
       role: UserRole.fromString(json['role'] as String?),
@@ -41,7 +53,10 @@ class UserProfile {
       phoneNumber: json['phone_number'] as String?,
       avatarUrl: json['avatar_url'] as String?,
       faculty: studentMap?['faculty'] as String? ?? json['faculty'] as String?,
-      studyProgram: studentMap?['study_program'] as String? ?? json['study_program'] as String?,
+      studyProgram:
+          studentMap?['study_program'] as String? ?? json['study_program'] as String?,
+      academicYear: studentMap?['academic_year'] as String?,
+      department: lecturerMap?['department'] as String?,
     );
   }
 

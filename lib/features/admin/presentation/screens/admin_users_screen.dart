@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/registration_request_model.dart';
 import '../../../../core/models/user_role.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/empty_state_view.dart';
@@ -27,6 +29,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   bool _isLoading = true;
   bool _isLoadingRequests = true;
   String? _requestsError;
+  SupabaseService? _supabaseService;
+  RealtimeChannel? _realtimeChannel;
 
   @override
   void initState() {
@@ -34,10 +38,26 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
     _tabController = TabController(length: 2, vsync: this);
     _loadUsers();
     _loadRegistrationRequests();
+    _setupRealtime();
+  }
+
+  void _setupRealtime() {
+    _supabaseService = ref.read(supabaseServiceProvider);
+    _realtimeChannel = _supabaseService!.subscribeToTables(
+      channelName: 'realtime-admin-users',
+      tables: ['profiles', 'registration_requests'],
+      onChange: () {
+        if (mounted) {
+          _loadUsers();
+          _loadRegistrationRequests();
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
+    _supabaseService?.removeRealtimeChannel(_realtimeChannel);
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();

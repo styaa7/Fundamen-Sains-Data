@@ -76,7 +76,9 @@ class ConsultationNote {
       lecturerNotes: json['lecturer_notes'] as String? ?? '',
       feedback: json['feedback'] as String?,
       actionItems: json['action_items'] as String?,
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String).toLocal()
+          : DateTime.now(),
     );
   }
 }
@@ -117,12 +119,14 @@ class Consultation {
       id: json['id'] as String,
       studentId: json['student_id'] as String,
       lecturerId: json['lecturer_id'] as String,
-      scheduledStart: DateTime.parse(json['scheduled_start'] as String),
-      scheduledEnd: DateTime.parse(json['scheduled_end'] as String),
+      scheduledStart: DateTime.parse(json['scheduled_start'] as String).toLocal(),
+      scheduledEnd: DateTime.parse(json['scheduled_end'] as String).toLocal(),
       agenda: json['agenda'] as String? ?? '',
       status: ConsultationStatus.fromString(json['status'] as String?),
       rejectionReason: json['rejection_reason'] as String?,
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String).toLocal()
+          : DateTime.now(),
       studentName: json['student_profile']?['full_name'] as String?,
       lecturerName: json['lecturer_profile']?['full_name'] as String?,
       note: json['consultation_notes'] != null && (json['consultation_notes'] as List).isNotEmpty

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/models/thesis_progress_model.dart';
+import '../../../../core/models/topic_model.dart';
 import '../../../../core/services/ml_api_service.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -21,6 +24,7 @@ class ProgressTimelineScreen extends ConsumerStatefulWidget {
 class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen> {
   bool _isLoading = true;
   Thesis? _thesis;
+  TopicSubmission? _latestTopic;
 
   // ML State (Linear Regression & Logistic Regression)
   bool _isLoadingMl = false;
@@ -29,6 +33,8 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   String? _mlError;
   int _totalConsultations = 0;
   int _daysSinceStart = 0;
+  SupabaseService? _supabaseService;
+  RealtimeChannel? _realtimeChannel;
 
   static const List<String> _defaultStageNames = [
     'Pengajuan Topik',
@@ -45,6 +51,27 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   void initState() {
     super.initState();
     _loadProgress();
+    _setupRealtime();
+  }
+
+  void _setupRealtime() {
+    final user = ref.read(authControllerProvider).userProfile;
+    final targetId = widget.studentId ?? user?.id ?? '';
+    if (targetId.isEmpty) return;
+    _supabaseService = ref.read(supabaseServiceProvider);
+    _realtimeChannel = _supabaseService!.subscribeToTables(
+      channelName: 'realtime-progress-$targetId',
+      tables: ['theses', 'thesis_progress', 'topic_submissions'],
+      onChange: () {
+        if (mounted) _loadProgress();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _supabaseService?.removeRealtimeChannel(_realtimeChannel);
+    super.dispose();
   }
 
   Future<void> _loadProgress() async {
@@ -54,114 +81,45 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
       final targetId = widget.studentId ?? user?.id ?? '';
       final service = ref.read(supabaseServiceProvider);
 
-      final thesisData = await service.fetchStudentThesis(targetId);
-      final finalThesis = thesisData ?? _createDummyTestingThesis(targetId);
+      Thesis? thesisData;
+      TopicSubmission? latestTopic;
+      if (targetId.isNotEmpty) {
+        thesisData = await service.fetchStudentThesis(targetId);
+        if (thesisData == null) {
+          try {
+            final topics = await service.fetchTopics(studentId: targetId);
+            if (topics.isNotEmpty) latestTopic = topics.first;
+          } catch (_) {}
+        }
+      }
 
       if (mounted) {
         setState(() {
-          _thesis = finalThesis;
+          _thesis = thesisData;
+          _latestTopic = latestTopic;
+          _completionPrediction = null;
+          _ontimePrediction = null;
+          _mlError = null;
           _isLoading = false;
         });
 
-        // Jalankan prediksi ML secara otomatis jika data thesis tersedia
-        _runMlPredictions(targetId, finalThesis);
+        // Jalankan prediksi ML hanya jika mahasiswa sudah memiliki data skripsi aktif
+        if (thesisData != null) {
+          _runMlPredictions(targetId, thesisData);
+        }
       }
     } catch (_) {
       if (mounted) {
-        final dummy = _createDummyTestingThesis('dummy-student-id');
         setState(() {
-          _thesis = dummy;
+          _thesis = null;
+          _latestTopic = null;
+          _completionPrediction = null;
+          _ontimePrediction = null;
+          _mlError = null;
           _isLoading = false;
         });
-        _runMlPredictions('dummy-student-id', dummy);
       }
     }
-  }
-
-  Thesis _createDummyTestingThesis(String studentId) {
-    final now = DateTime.now();
-    return Thesis(
-      id: 'demo-thesis-uuid',
-      studentId: studentId,
-      lecturerId: '22222222-2222-2222-2222-222222222222',
-      topicSubmissionId: 'demo-topic-uuid',
-      title: 'Klasifikasi Citra Rontgen Paru-Paru Menggunakan Convolutional Neural Network',
-      currentStageOrder: 3,
-      overallProgressPercentage: 37.5,
-      createdAt: now.subtract(const Duration(days: 90)),
-      stages: [
-        ThesisProgressStage(
-          id: 's1',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 1,
-          stageName: 'Pengajuan Topik',
-          status: StageStatus.completed,
-          progressPercentage: 100.0,
-          studentNotes: 'Topik disetujui dosen pembimbing.',
-          completedDate: now.subtract(const Duration(days: 75)),
-        ),
-        ThesisProgressStage(
-          id: 's2',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 2,
-          stageName: 'Proposal Skripsi',
-          status: StageStatus.completed,
-          progressPercentage: 100.0,
-          studentNotes: 'Naskah proposal bab 1-3 rampung dan disetujui.',
-          completedDate: now.subtract(const Duration(days: 20)),
-        ),
-        ThesisProgressStage(
-          id: 's3',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 3,
-          stageName: 'Seminar Proposal',
-          status: StageStatus.inProgress,
-          progressPercentage: 40.0,
-          studentNotes: 'Menunggu jadwal sidang seminar proposal.',
-          startDate: now.subtract(const Duration(days: 15)),
-        ),
-        ThesisProgressStage(
-          id: 's4',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 4,
-          stageName: 'Pengumpulan Data',
-          status: StageStatus.notStarted,
-          progressPercentage: 0.0,
-        ),
-        ThesisProgressStage(
-          id: 's5',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 5,
-          stageName: 'Analisis Data',
-          status: StageStatus.notStarted,
-          progressPercentage: 0.0,
-        ),
-        ThesisProgressStage(
-          id: 's6',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 6,
-          stageName: 'Penyusunan Naskah',
-          status: StageStatus.notStarted,
-          progressPercentage: 0.0,
-        ),
-        ThesisProgressStage(
-          id: 's7',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 7,
-          stageName: 'Seminar Hasil',
-          status: StageStatus.notStarted,
-          progressPercentage: 0.0,
-        ),
-        ThesisProgressStage(
-          id: 's8',
-          thesisId: 'demo-thesis-uuid',
-          stageOrder: 8,
-          stageName: 'Sidang Akhir',
-          status: StageStatus.notStarted,
-          progressPercentage: 0.0,
-        ),
-      ],
-    );
   }
 
   Future<void> _runMlPredictions(String studentId, Thesis thesis) async {
@@ -176,44 +134,69 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
       final service = ref.read(supabaseServiceProvider);
       final mlApi = ref.read(mlApiServiceProvider);
 
-      // 1. Ambil data riwayat konsultasi mahasiswa
+      // 1. Ambil data riwayat konsultasi & pengajuan topik mahasiswa (untuk revisi & turnaround riil)
       List<Consultation> consults = [];
+      List<TopicSubmission> topics = [];
       try {
-        consults = await service.fetchConsultations(studentId: studentId);
-      } catch (_) {
-        consults = [];
-      }
+        final fetched = await Future.wait([
+          service.fetchConsultations(studentId: studentId),
+          service.fetchTopics(studentId: studentId),
+        ]);
+        consults = fetched[0] as List<Consultation>;
+        topics = fetched[1] as List<TopicSubmission>;
+      } catch (_) {}
 
       final completedConsults = consults
           .where((c) => c.status == ConsultationStatus.completed)
           .length;
       final totalConsults = completedConsults > 0 ? completedConsults : consults.length;
 
-      // 2. Hitung days_since_start dari created_at thesis atau tanggal pertama tahapan
+      final revisionCount = topics.fold<int>(0, (sum, t) => sum + t.revisionCount);
+
+      final reviewDurations = topics
+          .where((t) => t.reviewedAt != null)
+          .map((t) =>
+              t.reviewedAt!.difference(t.createdAt).inHours / 24.0)
+          .where((d) => d >= 0)
+          .toList();
+      final avgTurnaroundDays = reviewDurations.isNotEmpty
+          ? (reviewDurations.reduce((a, b) => a + b) / reviewDurations.length)
+              .clamp(0.5, 21.0)
+          : 3.0;
+
+      // 2. Hitung durasi berjalan sejak awal skripsi
       DateTime? startDate = thesis.createdAt;
       if (startDate == null && thesis.stages.isNotEmpty) {
         final sortedStages = List<ThesisProgressStage>.from(thesis.stages)
           ..sort((a, b) => a.stageOrder.compareTo(b.stageOrder));
         startDate = sortedStages.first.startDate ?? sortedStages.first.completedDate;
       }
-      startDate ??= DateTime.now().subtract(const Duration(days: 30));
+      startDate ??= DateTime.now();
 
-      final rawDays = DateTime.now().difference(startDate).inDays;
-      final daysSinceStart = rawDays < 7 ? 7 : rawDays;
+      final rawDays = DateTime.now().difference(startDate).inDays.clamp(0, 3650);
+      final daysForModel = rawDays < 7 ? 7 : rawDays;
 
-      // 3. Hitung fitur turunan lainnya
+      // 3. Hitung fitur turunan terkalibrasi rata-rata skripsi 4-6 bulan (~150 hari / 8 tahap)
       final currentStage = thesis.currentStageOrder.clamp(1, 8);
-      final avgDaysPerStage = daysSinceStart / (currentStage > 0 ? currentStage : 1);
-      final consultationFrequency = (totalConsults / (daysSinceStart / 30.0)).clamp(0.0, 10.0);
-      final stageCompletionRate = (currentStage / 8.0).clamp(0.0, 1.0);
-      const revisionCount = 1; // Estimasi konservatif revisi
+      final completedStages = (currentStage - 1).clamp(0, 7);
+      const priorDaysPerStage = 20.0; // Baseline 4-6 bulan (~150-160 hari)
+      final avgDaysPerStage =
+          (rawDays + 4.0 * priorDaysPerStage) / (completedStages + 3.0);
+
+      final consultationFrequency = (rawDays < 14 && totalConsults == 0)
+          ? 1.5
+          : (totalConsults / (daysForModel / 30.0)).clamp(0.0, 10.0);
+
+      // Standar target 5 bulan = 150 hari untuk 8 tahap (~18.75 hari/tahap)
+      final expectedStage = ((rawDays / 18.75).floor() + 1).clamp(1, 8);
+      final stageCompletionRate = (currentStage / expectedStage).clamp(0.25, 1.5);
 
       // 4. Panggil Linear Regression & Logistic Regression secara paralel
       final results = await Future.wait([
         mlApi.predictCompletionTime(
           currentStageOrder: currentStage,
           overallProgressPercentage: thesis.overallProgressPercentage,
-          daysSinceStart: daysSinceStart,
+          daysSinceStart: daysForModel,
           totalConsultations: totalConsults,
           totalRevisions: revisionCount,
           avgDaysPerStage: double.parse(avgDaysPerStage.toStringAsFixed(1)),
@@ -221,10 +204,11 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
         mlApi.predictOntimeRisk(
           currentStageOrder: currentStage,
           overallProgressPercentage: thesis.overallProgressPercentage,
-          daysSinceStart: daysSinceStart,
+          daysSinceStart: daysForModel,
           consultationFrequency: double.parse(consultationFrequency.toStringAsFixed(1)),
           revisionCount: revisionCount,
           stageCompletionRate: double.parse(stageCompletionRate.toStringAsFixed(2)),
+          avgLecturerTurnaroundDays: double.parse(avgTurnaroundDays.toStringAsFixed(1)),
         ),
       ]);
 
@@ -233,7 +217,7 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
           _completionPrediction = results[0] as CompletionTimePrediction;
           _ontimePrediction = results[1] as OntimeRiskPrediction;
           _totalConsultations = totalConsults;
-          _daysSinceStart = daysSinceStart;
+          _daysSinceStart = rawDays;
           _isLoadingMl = false;
         });
       }
@@ -279,12 +263,19 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
         };
       }).toList();
     } else {
+      final topicInReview = _latestTopic != null &&
+          (_latestTopic!.status == TopicStatus.submitted ||
+              _latestTopic!.status == TopicStatus.underReview ||
+              _latestTopic!.status == TopicStatus.revision);
       stagesList = List.generate(8, (i) {
+        final isStage1Active = i == 0 && topicInReview;
         return {
           'order': i + 1,
           'name': _defaultStageNames[i],
-          'status': 'NOT_STARTED',
-          'notes': null,
+          'status': isStage1Active ? 'IN_PROGRESS' : 'NOT_STARTED',
+          'notes': isStage1Active
+              ? 'Pengajuan topik Anda sedang ditinjau oleh Dosen Pembimbing.'
+              : null,
         };
       });
     }
@@ -339,7 +330,8 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                       children: [
                         Expanded(
                           child: Text(
-                            _thesis?.title ?? 'Progres Kumulatif',
+                            _thesis?.title ??
+                                (_latestTopic?.title ?? 'Belum Ada Skripsi Aktif'),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -391,9 +383,11 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                           color: AppColors.slate200,
                         ),
                         Text(
-                          overallPct >= 100.0
-                              ? 'Skripsi Selesai'
-                              : 'Sedang Berjalan: Tahap $currentStage',
+                          _thesis == null
+                              ? 'Belum Dimulai: Tahap 1'
+                              : (overallPct >= 100.0
+                                  ? 'Skripsi Selesai'
+                                  : 'Sedang Berjalan: Tahap $currentStage'),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -660,6 +654,31 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
             ],
           ),
 
+          // Notice jika belum ada skripsi aktif
+          if (_thesis == null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.slate50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.slate200),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.hourglass_empty_rounded, color: AppColors.slate500, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Prediksi estimasi selesai & risiko kelulusan akan aktif setelah pengajuan topik Anda disetujui dosen pembimbing.',
+                      style: TextStyle(fontSize: 12, color: AppColors.slate600, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // Loading Indicator
           if (_isLoadingMl && !hasData) ...[
             const SizedBox(height: 16),
@@ -780,6 +799,8 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   Widget _buildEstimatedCompletionPanel(CompletionTimePrediction pred) {
     final days = pred.predictedDays.round();
     final weeks = pred.predictedWeeks.toStringAsFixed(1);
+    final monthsApprox = (days / 30.0).toStringAsFixed(1);
+    final durationSubtitle = days >= 30 ? '~$monthsApprox bln' : '~$weeks mg';
     final targetDate = DateTime.now().add(Duration(days: days));
     const months = [
       '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
@@ -821,7 +842,7 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            'Target: $formattedTarget (~$weeks mg)',
+            'Target: $formattedTarget ($durationSubtitle)',
             style: const TextStyle(fontSize: 11, color: AppColors.slate500),
           ),
         ],

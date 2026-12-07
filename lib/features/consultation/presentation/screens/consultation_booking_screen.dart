@@ -41,18 +41,10 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
           _lecturers = list;
           if (list.isNotEmpty) {
             _selectedLecturerId = list.first['id'] as String;
-          } else {
-            _selectedLecturerId = '22222222-2222-2222-2222-222222222222';
           }
         });
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _selectedLecturerId = '22222222-2222-2222-2222-222222222222';
-        });
-      }
-    }
+    } catch (_) {}
   }
 
   @override
@@ -114,13 +106,19 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
       return;
     }
 
+    final lecturerId = _selectedLecturerId ??
+        (_lecturers.isNotEmpty ? _lecturers.first['id'] as String : null);
+    if (lecturerId == null || lecturerId.isEmpty) {
+      setState(() => _errorMessage = 'Belum ada dosen pembimbing terdaftar.');
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final lecturerId = _selectedLecturerId ?? '22222222-2222-2222-2222-222222222222';
 
       await ref.read(supabaseServiceProvider).bookConsultation(
             lecturerId: lecturerId,
@@ -246,13 +244,20 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                   border: Border.all(color: AppColors.border),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _selectedLecturerId ?? (_lecturers.isNotEmpty ? _lecturers.first['id'] : '22222222-2222-2222-2222-222222222222'),
-                    isExpanded: true,
-                    icon: const Icon(Icons.arrow_drop_down, color: AppColors.primary),
-                    items: _lecturers.isNotEmpty
-                        ? _lecturers.map((lec) {
+                child: _lecturers.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          'Memuat / belum ada dosen pembimbing terdaftar.',
+                          style: TextStyle(fontSize: 13, color: AppColors.slate500),
+                        ),
+                      )
+                    : DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _selectedLecturerId ?? (_lecturers.first['id'] as String),
+                          isExpanded: true,
+                          icon: const Icon(Icons.arrow_drop_down, color: AppColors.primary),
+                          items: _lecturers.map((lec) {
                             return DropdownMenuItem<String>(
                               value: lec['id'] as String,
                               child: Text(
@@ -261,21 +266,12 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                                 overflow: TextOverflow.ellipsis,
                               ),
                             );
-                          }).toList()
-                        : const [
-                            DropdownMenuItem<String>(
-                              value: '22222222-2222-2222-2222-222222222222',
-                              child: Text(
-                                'Dr. Ir. Hendra Wijaya, M.T. (Dosen Pembimbing)',
-                                style: TextStyle(fontSize: 14, color: AppColors.slate900),
-                              ),
-                            ),
-                          ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedLecturerId = val);
-                    },
-                  ),
-                ),
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedLecturerId = val);
+                          },
+                        ),
+                      ),
               ),
               const SizedBox(height: 16),
 

@@ -21,16 +21,75 @@ class GoogleRegistrationScreen extends ConsumerStatefulWidget {
 
 class _GoogleRegistrationScreenState
     extends ConsumerState<GoogleRegistrationScreen> {
+  static const String _uiiName = 'Universitas Islam Indonesia';
+
+  static const Map<String, List<String>> _uiiFacultiesAndPrograms = {
+    'Fakultas Teknologi Industri (FTI)': [
+      'Informatika',
+      'Sains Data',
+      'Teknik Industri',
+      'Teknik Elektro',
+      'Teknik Mesin',
+      'Teknik Kimia',
+      'Rekayasa Tekstil',
+    ],
+    'Fakultas Teknik Sipil dan Perencanaan (FTSP)': [
+      'Teknik Sipil',
+      'Arsitektur',
+      'Teknik Lingkungan',
+    ],
+    'Fakultas Bisnis dan Ekonomika (FBE)': [
+      'Manajemen',
+      'Akuntansi',
+      'Ekonomi Pembangunan',
+    ],
+    'Fakultas Hukum (FH)': [
+      'Ilmu Hukum',
+    ],
+    'Fakultas Ilmu Agama Islam (FIAI)': [
+      'Pendidikan Agama Islam',
+      'Ekonomi Islam',
+      'Hukum Keluarga (Ahwal Syakhshiyah)',
+    ],
+    'Fakultas Matematika dan Ilmu Pengetahuan Alam (FMIPA)': [
+      'Statistika',
+      'Farmasi',
+      'Kimia',
+      'Pendidikan Kimia',
+    ],
+    'Fakultas Psikologi dan Ilmu Sosial Budaya (FPSB)': [
+      'Psikologi',
+      'Ilmu Komunikasi',
+      'Hubungan Internasional',
+      'Pendidikan Bahasa Inggris',
+    ],
+    'Fakultas Kedokteran (FK)': [
+      'Kedokteran',
+    ],
+  };
+
+  static final List<String> _allUiiDepartments = [
+    for (final programs in _uiiFacultiesAndPrograms.values) ...programs,
+  ];
+
+  static final List<String> _recentAcademicYears = List.generate(
+    7,
+    (index) => (DateTime.now().year - index).toString(),
+  );
+
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _idNumCtrl = TextEditingController();
-  final _universityCtrl = TextEditingController();
+  final _universityCtrl = TextEditingController(text: _uiiName);
   final _facultyCtrl = TextEditingController();
   final _studyProgramCtrl = TextEditingController();
-  final _academicYearCtrl = TextEditingController(text: '2023');
   final _departmentCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
 
+  String? _selectedFaculty = 'Fakultas Teknologi Industri (FTI)';
+  String? _selectedStudyProgram = 'Informatika';
+  String _selectedAcademicYear = _recentAcademicYears.first;
+  String? _selectedDepartment = 'Informatika';
   UserRole _selectedRole = UserRole.mahasiswa;
   Uint8List? _pickedCardBytes;
   String _pickedCardName = '';
@@ -45,7 +104,6 @@ class _GoogleRegistrationScreenState
     _universityCtrl.dispose();
     _facultyCtrl.dispose();
     _studyProgramCtrl.dispose();
-    _academicYearCtrl.dispose();
     _departmentCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
@@ -55,17 +113,47 @@ class _GoogleRegistrationScreenState
     if (_initializedFromState) return;
     _initializedFromState = true;
 
+    _universityCtrl.text = _uiiName;
+
     final req = auth.registrationRequest;
     if (req != null) {
       _selectedRole = req.requestedRole;
       _nameCtrl.text = req.fullName;
       _idNumCtrl.text = req.identifierNumber;
-      _universityCtrl.text = req.universityName ?? '';
-      _facultyCtrl.text = req.faculty ?? '';
-      _studyProgramCtrl.text = req.studyProgram ?? '';
-      _academicYearCtrl.text = req.academicYear ?? '2023';
-      _departmentCtrl.text = req.department ?? '';
+      if (req.academicYear != null &&
+          _recentAcademicYears.contains(req.academicYear)) {
+        _selectedAcademicYear = req.academicYear!;
+      } else {
+        _selectedAcademicYear = _recentAcademicYears.first;
+      }
       _phoneCtrl.text = req.phoneNumber ?? '';
+
+      if (req.faculty != null && req.faculty!.isNotEmpty) {
+        if (_uiiFacultiesAndPrograms.containsKey(req.faculty)) {
+          _selectedFaculty = req.faculty;
+          final programs = _uiiFacultiesAndPrograms[req.faculty]!;
+          if (req.studyProgram != null && programs.contains(req.studyProgram)) {
+            _selectedStudyProgram = req.studyProgram;
+          } else {
+            _selectedStudyProgram = '__OTHER__';
+            _studyProgramCtrl.text = req.studyProgram ?? '';
+          }
+        } else {
+          _selectedFaculty = '__OTHER__';
+          _facultyCtrl.text = req.faculty!;
+          _selectedStudyProgram = '__OTHER__';
+          _studyProgramCtrl.text = req.studyProgram ?? '';
+        }
+      }
+
+      if (req.department != null && req.department!.isNotEmpty) {
+        if (_allUiiDepartments.contains(req.department)) {
+          _selectedDepartment = req.department;
+        } else {
+          _selectedDepartment = '__OTHER__';
+          _departmentCtrl.text = req.department!;
+        }
+      }
     } else if (auth.authDisplayName != null && _nameCtrl.text.isEmpty) {
       _nameCtrl.text = auth.authDisplayName!;
     }
@@ -128,25 +216,33 @@ class _GoogleRegistrationScreenState
       return;
     }
 
+    final resolvedFaculty = _selectedFaculty == '__OTHER__'
+        ? _facultyCtrl.text.trim()
+        : (_selectedFaculty ?? '');
+    final resolvedStudyProgram = _selectedStudyProgram == '__OTHER__'
+        ? _studyProgramCtrl.text.trim()
+        : (_selectedStudyProgram ?? '');
+    final resolvedDepartment = _selectedDepartment == '__OTHER__'
+        ? _departmentCtrl.text.trim()
+        : (_selectedDepartment ?? '');
+
     final ok =
         await ref.read(authControllerProvider.notifier).submitGoogleRegistration(
               requestedRole: _selectedRole,
               fullName: _nameCtrl.text.trim(),
               identifierNumber: _idNumCtrl.text.trim(),
               phoneNumber: _phoneCtrl.text.trim(),
-              universityName: _universityCtrl.text.trim(),
-              faculty: _selectedRole == UserRole.mahasiswa
-                  ? _facultyCtrl.text.trim()
-                  : null,
+              universityName: _uiiName,
+              faculty:
+                  _selectedRole == UserRole.mahasiswa ? resolvedFaculty : null,
               studyProgram: _selectedRole == UserRole.mahasiswa
-                  ? _studyProgramCtrl.text.trim()
+                  ? resolvedStudyProgram
                   : null,
               academicYear: _selectedRole == UserRole.mahasiswa
-                  ? _academicYearCtrl.text.trim()
+                  ? _selectedAcademicYear
                   : null,
-              department: _selectedRole == UserRole.dosen
-                  ? _departmentCtrl.text.trim()
-                  : null,
+              department:
+                  _selectedRole == UserRole.dosen ? resolvedDepartment : null,
               cardImageBytes: _pickedCardBytes!,
               cardImageExtension: _pickedCardExt,
             );
@@ -516,7 +612,7 @@ class _GoogleRegistrationScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Daftar Sebagai Apa?',
+                  'Daftar Sebagai Apa? (UII)',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -525,7 +621,7 @@ class _GoogleRegistrationScreenState
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Pengajuan akan dicek oleh Admin universitas sebelum akun aktif.',
+                  'Khusus mahasiswa & dosen aktif Universitas Islam Indonesia. Pengajuan diverifikasi Admin UII sebelum akun aktif.',
                   style: TextStyle(fontSize: 12, color: AppColors.slate500),
                 ),
                 const SizedBox(height: 12),
@@ -567,8 +663,8 @@ class _GoogleRegistrationScreenState
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
-                  label: isStudent ? 'NIM' : 'NIDN / NIP',
-                  hint: isStudent ? 'Contoh: 2105110042' : 'Contoh: 0415088201',
+                  label: isStudent ? 'NIM (UII)' : 'NIDN / NIP (Dosen UII)',
+                  hint: isStudent ? 'Contoh: 25523027' : 'Contoh: 0515088201',
                   controller: _idNumCtrl,
                   validator: (val) =>
                       val == null || val.trim().length < 4
@@ -577,56 +673,233 @@ class _GoogleRegistrationScreenState
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
-                  label: 'Nama Universitas / Kampus',
-                  hint: 'Contoh: Universitas Muhammadiyah ...',
+                  label: 'Institusi / Universitas',
                   controller: _universityCtrl,
-                  validator: (val) =>
-                      val == null || val.trim().isEmpty
-                          ? 'Nama universitas wajib diisi'
-                          : null,
+                  readOnly: true,
+                  prefixIcon: const Icon(
+                    Icons.account_balance_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  suffixIcon: const Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: AppColors.slate400,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 if (isStudent) ...[
-                  AppTextField(
-                    label: 'Fakultas',
-                    hint: 'Contoh: Fakultas Ilmu Komputer',
-                    controller: _facultyCtrl,
-                    validator: (val) =>
-                        val == null || val.trim().isEmpty
-                            ? 'Fakultas wajib diisi'
-                            : null,
+                  const Text(
+                    'Fakultas (UII)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate800,
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Program Studi',
-                    hint: 'Contoh: Teknik Informatika',
-                    controller: _studyProgramCtrl,
-                    validator: (val) =>
-                        val == null || val.trim().isEmpty
-                            ? 'Program studi wajib diisi'
-                            : null,
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedFaculty,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      ..._uiiFacultiesAndPrograms.keys.map(
+                        (fac) => DropdownMenuItem(
+                          value: fac,
+                          child: Text(
+                            fac,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                        ),
+                      ),
+                      const DropdownMenuItem(
+                        value: '__OTHER__',
+                        child: Text(
+                          'Lainnya (Isi Manual)',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        _selectedFaculty = val;
+                        if (val == '__OTHER__') {
+                          _selectedStudyProgram = '__OTHER__';
+                        } else {
+                          final progs = _uiiFacultiesAndPrograms[val] ?? [];
+                          _selectedStudyProgram =
+                              progs.isNotEmpty ? progs.first : '__OTHER__';
+                        }
+                      });
+                    },
                   ),
+                  if (_selectedFaculty == '__OTHER__') ...[
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Nama Fakultas',
+                      hint: 'Masukkan nama fakultas di UII',
+                      controller: _facultyCtrl,
+                      validator: (val) =>
+                          val == null || val.trim().isEmpty
+                              ? 'Fakultas wajib diisi'
+                              : null,
+                    ),
+                  ],
                   const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Tahun Angkatan',
-                    hint: 'Contoh: 2022',
-                    controller: _academicYearCtrl,
-                    keyboardType: TextInputType.number,
-                    validator: (val) =>
-                        val == null || val.trim().isEmpty
-                            ? 'Angkatan wajib diisi'
-                            : null,
+                  const Text(
+                    'Program Studi (UII)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('prog-$_selectedFaculty'),
+                    initialValue: _selectedStudyProgram,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      ...(_uiiFacultiesAndPrograms[_selectedFaculty] ?? [])
+                          .map(
+                        (prog) => DropdownMenuItem(
+                          value: prog,
+                          child: Text(
+                            prog,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                        ),
+                      ),
+                      const DropdownMenuItem(
+                        value: '__OTHER__',
+                        child: Text(
+                          'Lainnya (Isi Manual)',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() => _selectedStudyProgram = val);
+                    },
+                  ),
+                  if (_selectedStudyProgram == '__OTHER__') ...[
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Nama Program Studi',
+                      hint: 'Masukkan program studi di UII',
+                      controller: _studyProgramCtrl,
+                      validator: (val) =>
+                          val == null || val.trim().isEmpty
+                              ? 'Program studi wajib diisi'
+                              : null,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Tahun Angkatan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedAcademicYear,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: _recentAcademicYears
+                        .map(
+                          (year) => DropdownMenuItem(
+                            value: year,
+                            child: Text(
+                              'Angkatan $year',
+                              style: const TextStyle(fontSize: 13.5),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _selectedAcademicYear = val);
+                      }
+                    },
                   ),
                 ] else ...[
-                  AppTextField(
-                    label: 'Departemen / Program Studi',
-                    hint: 'Contoh: Teknik Informatika',
-                    controller: _departmentCtrl,
-                    validator: (val) =>
-                        val == null || val.trim().isEmpty
-                            ? 'Departemen / Prodi wajib diisi'
-                            : null,
+                  const Text(
+                    'Departemen / Program Studi (UII)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate800,
+                    ),
                   ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedDepartment,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      ..._allUiiDepartments.map(
+                        (dept) => DropdownMenuItem(
+                          value: dept,
+                          child: Text(
+                            dept,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                        ),
+                      ),
+                      const DropdownMenuItem(
+                        value: '__OTHER__',
+                        child: Text(
+                          'Lainnya (Isi Manual)',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() => _selectedDepartment = val);
+                    },
+                  ),
+                  if (_selectedDepartment == '__OTHER__') ...[
+                    const SizedBox(height: 10),
+                    AppTextField(
+                      label: 'Nama Departemen / Program Studi',
+                      hint: 'Contoh: Informatika',
+                      controller: _departmentCtrl,
+                      validator: (val) =>
+                          val == null || val.trim().isEmpty
+                              ? 'Departemen / Prodi wajib diisi'
+                              : null,
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 14),
                 AppTextField(
@@ -638,8 +911,8 @@ class _GoogleRegistrationScreenState
                 const SizedBox(height: 18),
                 Text(
                   isStudent
-                      ? 'Foto KTM (Kartu Tanda Mahasiswa)'
-                      : 'Foto Kartu Dosen / Surat Tugas Mengajar',
+                      ? 'Foto KTM UII (Kartu Tanda Mahasiswa)'
+                      : 'Foto Kartu Dosen UII / Surat Tugas Mengajar',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -649,8 +922,8 @@ class _GoogleRegistrationScreenState
                 const SizedBox(height: 6),
                 Text(
                   isStudent
-                      ? 'Pastikan Nama, NIM, dan nama universitas terlihat jelas (maks. 5 MB).'
-                      : 'Pastikan Nama, NIDN/NIP, dan instansi terlihat jelas (maks. 5 MB).',
+                      ? 'Pastikan Nama, NIM, dan identitas Universitas Islam Indonesia pada KTM terlihat jelas (maks. 5 MB).'
+                      : 'Pastikan Nama, NIDN/NIP, dan identitas Dosen Universitas Islam Indonesia terlihat jelas (maks. 5 MB).',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.slate500,

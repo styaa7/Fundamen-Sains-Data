@@ -89,13 +89,50 @@ class ProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(
                 children: [
-                  _ProfileItem(label: 'Nomor Induk (NIM/NIDN)', value: user?.identifierNumber ?? '-'),
+                  _ProfileItem(
+                    label: user?.role == UserRole.dosen
+                        ? 'NIDN / NIP'
+                        : 'Nomor Induk (NIM/NIDN)',
+                    value: user?.identifierNumber ?? '-',
+                  ),
+                  if (user?.role == UserRole.mahasiswa) ...[
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _ProfileItem(
+                      label: 'Fakultas',
+                      value: (user?.faculty?.isNotEmpty ?? false)
+                          ? user!.faculty!
+                          : '-',
+                    ),
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _ProfileItem(
+                      label: 'Program Studi',
+                      value: (user?.studyProgram?.isNotEmpty ?? false)
+                          ? user!.studyProgram!
+                          : '-',
+                    ),
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _ProfileItem(
+                      label: 'Angkatan',
+                      value: (user?.academicYear?.isNotEmpty ?? false)
+                          ? user!.academicYear!
+                          : '-',
+                    ),
+                  ] else if (user?.role == UserRole.dosen) ...[
+                    const Divider(height: 1, color: AppColors.slate100),
+                    _ProfileItem(
+                      label: 'Departemen / Prodi',
+                      value: (user?.department?.isNotEmpty ?? false)
+                          ? user!.department!
+                          : '-',
+                    ),
+                  ],
                   const Divider(height: 1, color: AppColors.slate100),
-                  _ProfileItem(label: 'Fakultas', value: user?.faculty ?? 'Ilmu Komputer'),
-                  const Divider(height: 1, color: AppColors.slate100),
-                  _ProfileItem(label: 'Program Studi', value: user?.studyProgram ?? 'Teknik Informatika'),
-                  const Divider(height: 1, color: AppColors.slate100),
-                  _ProfileItem(label: 'Nomor WhatsApp', value: user?.phoneNumber ?? '0812-3456-7890'),
+                  _ProfileItem(
+                    label: 'Nomor WhatsApp',
+                    value: (user?.phoneNumber?.isNotEmpty ?? false)
+                        ? user!.phoneNumber!
+                        : '-',
+                  ),
                 ],
               ),
             ),

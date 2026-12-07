@@ -5,13 +5,25 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/consultation_model.dart';
 
 class CalendarService {
+  static String? _resolveIanaTimeZone(DateTime localTime) {
+    final offsetHours = localTime.timeZoneOffset.inMinutes / 60.0;
+    if (offsetHours == 7.0) return 'Asia/Jakarta';
+    if (offsetHours == 8.0) return 'Asia/Makassar';
+    if (offsetHours == 9.0) return 'Asia/Jayapura';
+    return null;
+  }
+
   /// Membuka aplikasi kalender bawaan handphone (Google Calendar / Apple Calendar / Samsung Calendar)
-  /// dengan data jadwal bimbingan yang terisi otomatis.
+  /// dengan data jadwal bimbingan yang terisi otomatis sesuai jam lokal perangkat.
   static Future<bool> addConsultationToDeviceCalendar(
     Consultation consultation, {
     Duration reminderDuration = const Duration(minutes: 30),
   }) async {
     try {
+      final startLocal = consultation.scheduledStart.toLocal();
+      final endLocal = consultation.scheduledEnd.toLocal();
+      final ianaTimeZone = _resolveIanaTimeZone(startLocal);
+
       final title = 'Bimbingan Skripsi: ${consultation.agenda.isNotEmpty ? consultation.agenda : "Konsultasi Skripsi"}';
       
       final buffer = StringBuffer();
@@ -31,8 +43,9 @@ class CalendarService {
         title: title,
         description: buffer.toString(),
         location: 'Ruang Bimbingan Dosen / Online',
-        startDate: consultation.scheduledStart,
-        endDate: consultation.scheduledEnd,
+        startDate: startLocal,
+        endDate: endLocal,
+        timeZone: ianaTimeZone,
         iosParams: IOSParams(
           reminder: reminderDuration,
         ),
@@ -65,19 +78,27 @@ class CalendarService {
       }
       buffer.writeln('Status: ${consultation.status.label}');
 
-      // Format ISO 8601 UTC for Google Calendar: YYYYMMDDTHHMMSSZ
-      final startUtc = consultation.scheduledStart.toUtc();
-      final endUtc = consultation.scheduledEnd.toUtc();
+      // Format ISO 8601 UTC + ctz (IANA timezone) agar jam tampil sesuai zona waktu lokal
+      final startLocal = consultation.scheduledStart.toLocal();
+      final endLocal = consultation.scheduledEnd.toLocal();
+      final startUtc = startLocal.toUtc();
+      final endUtc = endLocal.toUtc();
       final format = DateFormat("yyyyMMdd'T'HHmmss'Z'");
       final dates = '${format.format(startUtc)}/${format.format(endUtc)}';
+      final ianaTimeZone = _resolveIanaTimeZone(startLocal);
 
-      final uri = Uri.https('calendar.google.com', '/calendar/render', {
+      final queryParams = <String, String>{
         'action': 'TEMPLATE',
         'text': title,
         'dates': dates,
         'details': buffer.toString(),
         'location': 'Ruang Bimbingan / Online',
-      });
+      };
+      if (ianaTimeZone != null) {
+        queryParams['ctz'] = ianaTimeZone;
+      }
+
+      final uri = Uri.https('calendar.google.com', '/calendar/render', queryParams);
 
       return await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (e) {

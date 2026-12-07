@@ -115,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi.',
+                      'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi mahasiswa & dosen Universitas Islam Indonesia.',
                       style: TextStyle(
                         fontSize: 13,
                         color: AppColors.slate500,

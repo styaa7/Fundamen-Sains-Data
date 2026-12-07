@@ -3,14 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/models/thesis_progress_model.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/models/topic_change_request_model.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/calendar_sync_sheet.dart';
+import '../../../../core/widgets/notification_bell_button.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -30,11 +33,39 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
   double _overallProgress = 0.0;
   int _currentStageOrder = 1;
   bool _isLoadingTopic = true;
+  SupabaseService? _supabaseService;
+  RealtimeChannel? _realtimeChannel;
 
   @override
   void initState() {
     super.initState();
     _loadLatestTopic();
+    _setupRealtime();
+  }
+
+  void _setupRealtime() {
+    final user = ref.read(authControllerProvider).userProfile;
+    if (user == null) return;
+    _supabaseService = ref.read(supabaseServiceProvider);
+    _realtimeChannel = _supabaseService!.subscribeToTables(
+      channelName: 'realtime-student-dashboard-${user.id}',
+      tables: [
+        'topic_submissions',
+        'theses',
+        'consultations',
+        'topic_change_requests',
+        'student_todos',
+      ],
+      onChange: () {
+        if (mounted) _loadLatestTopic();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _supabaseService?.removeRealtimeChannel(_realtimeChannel);
+    super.dispose();
   }
 
   Future<void> _loadLatestTopic() async {
@@ -47,10 +78,12 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
       Thesis? thesis;
       TopicChangeRequest? changeRequest;
       List<Consultation> consults = [];
+      List<Map<String, dynamic>> todos = [];
       if (user?.id != null) {
         thesis = await service.fetchStudentThesis(user!.id);
         changeRequest = await service.fetchActiveTopicChangeRequest(user.id);
         consults = await service.fetchConsultations(studentId: user.id);
+        todos = await service.fetchStudentTodos(user.id);
       }
 
       final hasApproved = topics.any((t) => t.status == TopicStatus.approved) || (thesis != null);
@@ -62,6 +95,14 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
           _hasApprovedTopic = hasApproved;
           _latestTopic = topics.isNotEmpty ? topics.first : null;
           _consultations = consults;
+          _todoItems
+            ..clear()
+            ..addAll(todos.map((t) => {
+                  'id': t['id'] as String,
+                  'title': t['title'] as String? ?? '',
+                  'subtitle': t['subtitle'] as String? ?? 'Target pribadi mahasiswa',
+                  'isCompleted': t['is_completed'] as bool? ?? false,
+                }));
           _isLoadingTopic = false;
           _syncStageWithThesisAndTopic();
         });
@@ -494,36 +535,64 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
-                    onPressed: () {
-                      if (textController.text.trim().isNotEmpty) {
-                        setState(() {
-                          _todoItems.insert(0, {
+                    onPressed: () async {
+                      final title = textController.text.trim();
+                      if (title.isEmpty) return;
+                      final subtitle = noteController.text.trim();
+                      final user = ref.read(authControllerProvider).userProfile;
+                      final service = ref.read(supabaseServiceProvider);
+
+                      Map<String, dynamic> created;
+                      try {
+                        if (user != null) {
+                          created = await service.createStudentTodo(
+                            studentId: user.id,
+                            title: title,
+                            subtitle: subtitle,
+                          );
+                        } else {
+                          created = {
                             'id': DateTime.now().millisecondsSinceEpoch.toString(),
-                            'title': textController.text.trim(),
-                            'subtitle': noteController.text.trim().isNotEmpty
-                                ? noteController.text.trim()
-                                : 'Target pribadi mahasiswa',
-                            'isCompleted': false,
-                            'priority': 'Tinggi',
-                          });
-                        });
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Row(
-                              children: [
-                                Icon(Icons.check_circle_rounded, color: AppColors.white, size: 18),
-                                SizedBox(width: 8),
-                                Text('Target baru berhasil ditambahkan! 🚀'),
-                              ],
-                            ),
-                            backgroundColor: AppColors.primary,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
+                            'title': title,
+                            'subtitle': subtitle.isNotEmpty ? subtitle : 'Target pribadi mahasiswa',
+                            'is_completed': false,
+                          };
+                        }
+                      } catch (_) {
+                        created = {
+                          'id': DateTime.now().millisecondsSinceEpoch.toString(),
+                          'title': title,
+                          'subtitle': subtitle.isNotEmpty ? subtitle : 'Target pribadi mahasiswa',
+                          'is_completed': false,
+                        };
                       }
+
+                      if (!mounted) return;
+                      setState(() {
+                        _todoItems.insert(0, {
+                          'id': created['id'] as String,
+                          'title': created['title'] as String? ?? title,
+                          'subtitle': created['subtitle'] as String? ?? 'Target pribadi mahasiswa',
+                          'isCompleted': created['is_completed'] as bool? ?? false,
+                        });
+                      });
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Row(
+                            children: [
+                              Icon(Icons.check_circle_rounded, color: AppColors.white, size: 18),
+                              SizedBox(width: 8),
+                              Text('Target baru berhasil disimpan! 🚀'),
+                            ],
+                          ),
+                          backgroundColor: AppColors.primary,
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
                     },
                     icon: const Icon(Icons.check_rounded, size: 18),
                     label: const Text('Simpan Target'),
@@ -757,39 +826,9 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
           ],
         ),
         actions: [
-          // Notification bell with interactive badge
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              IconButton(
-                tooltip: 'Pusat Notifikasi',
-                icon: const Icon(Icons.notifications_outlined, color: AppColors.slate700),
-                onPressed: () => context.push('/student/notifications'),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: AppColors.danger,
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                  child: const Center(
-                    child: Text(
-                      '2',
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        height: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          const NotificationBellButton(
+            routePath: '/student/notifications',
+            iconColor: AppColors.slate700,
           ),
           IconButton(
             tooltip: 'Profil Saya',
@@ -1704,11 +1743,17 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
                 dense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                 leading: GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     HapticFeedback.selectionClick();
+                    final nextVal = !isDone;
                     setState(() {
-                      item['isCompleted'] = !isDone;
+                      item['isCompleted'] = nextVal;
                     });
+                    try {
+                      await ref
+                          .read(supabaseServiceProvider)
+                          .toggleStudentTodo(item['id'] as String, nextVal);
+                    } catch (_) {}
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -1745,11 +1790,17 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
                 ),
                 trailing: PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 18, color: AppColors.slate400),
-                  onSelected: (val) {
+                  onSelected: (val) async {
                     if (val == 'delete') {
+                      final todoId = item['id'] as String;
                       setState(() {
-                        _todoItems.removeWhere((i) => i['id'] == item['id']);
+                        _todoItems.removeWhere((i) => i['id'] == todoId);
                       });
+                      try {
+                        await ref
+                            .read(supabaseServiceProvider)
+                            .deleteStudentTodo(todoId);
+                      } catch (_) {}
                     }
                   },
                   itemBuilder: (ctx) => [

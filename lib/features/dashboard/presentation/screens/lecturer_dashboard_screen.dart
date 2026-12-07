@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/models/topic_change_request_model.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
+import '../../../../core/widgets/notification_bell_button.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -24,6 +27,8 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
   List<Consultation> _consultations = [];
   List<TopicChangeRequest> _changeRequests = [];
   int _pendingTopicsCount = 0;
+  SupabaseService? _supabaseService;
+  RealtimeChannel? _realtimeChannel;
 
   static const List<String> _stageNames = [
     'Pengajuan Topik',
@@ -40,6 +45,31 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
   void initState() {
     super.initState();
     _loadDashboardData();
+    _setupRealtime();
+  }
+
+  void _setupRealtime() {
+    final user = ref.read(authControllerProvider).userProfile;
+    if (user == null) return;
+    _supabaseService = ref.read(supabaseServiceProvider);
+    _realtimeChannel = _supabaseService!.subscribeToTables(
+      channelName: 'realtime-lecturer-dashboard-${user.id}',
+      tables: [
+        'topic_submissions',
+        'theses',
+        'consultations',
+        'topic_change_requests',
+      ],
+      onChange: () {
+        if (mounted) _loadDashboardData();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _supabaseService?.removeRealtimeChannel(_realtimeChannel);
+    super.dispose();
   }
 
   Future<void> _loadDashboardData() async {
@@ -578,9 +608,9 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () => context.push('/lecturer/notifications'),
+          const NotificationBellButton(
+            routePath: '/lecturer/notifications',
+            icon: Icons.notifications_none_rounded,
           ),
           IconButton(
             icon: const Icon(Icons.person_outline_rounded),

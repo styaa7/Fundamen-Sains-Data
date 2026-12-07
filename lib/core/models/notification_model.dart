@@ -19,6 +19,19 @@ class AppNotification {
     required this.createdAt,
   });
 
+  AppNotification copyWith({bool? isRead}) {
+    return AppNotification(
+      id: id,
+      userId: userId,
+      title: title,
+      message: message,
+      type: type,
+      referenceId: referenceId,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+    );
+  }
+
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: json['id'] as String,

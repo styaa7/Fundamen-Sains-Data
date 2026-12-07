@@ -84,7 +84,10 @@ def predict(features: dict) -> dict:
     model = joblib.load(MODEL_PATH)
     scaler = joblib.load(SCALER_PATH)
 
-    X = np.array([[features[col] for col in FEATURE_COLUMNS]])
+    X = pd.DataFrame(
+        [[features[col] for col in FEATURE_COLUMNS]],
+        columns=pd.Index(FEATURE_COLUMNS),
+    )
     X_scaled = scaler.transform(X)
     prediction = float(model.predict(X_scaled)[0])
 

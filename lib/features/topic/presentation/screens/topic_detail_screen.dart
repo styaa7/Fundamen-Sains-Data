@@ -49,15 +49,15 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
 
     try {
       TopicSubmission? loadedTopic;
-      if (widget.topicId.isNotEmpty && widget.topicId != 'demo-topic-id') {
+      if (widget.topicId.isNotEmpty) {
         loadedTopic = await service.fetchTopicById(widget.topicId);
-      }
-
-      // If not found or demo-id, fetch the first available topic
-      if (loadedTopic == null) {
-        final list = await service.fetchTopics();
-        if (list.isNotEmpty) {
-          loadedTopic = list.first;
+      } else {
+        final user = ref.read(authControllerProvider).userProfile;
+        if (user != null) {
+          final list = await service.fetchTopics(studentId: user.id);
+          if (list.isNotEmpty) {
+            loadedTopic = list.first;
+          }
         }
       }
 

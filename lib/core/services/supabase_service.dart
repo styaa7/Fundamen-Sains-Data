@@ -589,13 +589,16 @@ class SupabaseService {
     required DateTime scheduledEnd,
     required String agenda,
   }) async {
+    final startUtcIso = scheduledStart.toUtc().toIso8601String();
+    final endUtcIso = scheduledEnd.toUtc().toIso8601String();
+
     try {
       final response = await client.functions.invoke(
         'book-consultation',
         body: {
           'lecturer_id': lecturerId,
-          'scheduled_start': scheduledStart.toIso8601String(),
-          'scheduled_end': scheduledEnd.toIso8601String(),
+          'scheduled_start': startUtcIso,
+          'scheduled_end': endUtcIso,
           'agenda': agenda,
         },
       );
@@ -616,8 +619,8 @@ class SupabaseService {
         .select('id')
         .eq('lecturer_id', lecturerId)
         .inFilter('status', ['CONFIRMED', 'REQUESTED'])
-        .lt('scheduled_start', scheduledEnd.toIso8601String())
-        .gt('scheduled_end', scheduledStart.toIso8601String());
+        .lt('scheduled_start', endUtcIso)
+        .gt('scheduled_end', startUtcIso);
 
     if ((conflicts as List).isNotEmpty) {
       throw Exception('Dosen telah memiliki agenda bimbingan pada rentang jam tersebut. Silakan pilih waktu lain.');
@@ -627,8 +630,8 @@ class SupabaseService {
     final newConsultation = await client.from('consultations').insert({
       'student_id': userId,
       'lecturer_id': lecturerId,
-      'scheduled_start': scheduledStart.toIso8601String(),
-      'scheduled_end': scheduledEnd.toIso8601String(),
+      'scheduled_start': startUtcIso,
+      'scheduled_end': endUtcIso,
       'agenda': agenda,
       'status': 'REQUESTED',
     }).select().single();
@@ -776,6 +779,91 @@ class SupabaseService {
 
   Future<void> markNotificationAsRead(String notifId) async {
     await client.from('notifications').update({'is_read': true}).eq('id', notifId);
+  }
+
+  Future<void> markAllNotificationsAsRead(String userId) async {
+    await client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('user_id', userId)
+        .eq('is_read', false);
+  }
+
+  // STUDENT TODOS (Target & Catatan Mandiri)
+  Future<List<Map<String, dynamic>>> fetchStudentTodos(String studentId) async {
+    try {
+      final response = await client
+          .from('student_todos')
+          .select()
+          .eq('student_id', studentId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(response);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> createStudentTodo({
+    required String studentId,
+    required String title,
+    String? subtitle,
+  }) async {
+    final response = await client
+        .from('student_todos')
+        .insert({
+          'student_id': studentId,
+          'title': title.trim(),
+          'subtitle': (subtitle != null && subtitle.trim().isNotEmpty)
+              ? subtitle.trim()
+              : 'Target pribadi mahasiswa',
+          'is_completed': false,
+        })
+        .select()
+        .single();
+    return Map<String, dynamic>.from(response);
+  }
+
+  Future<void> toggleStudentTodo(String todoId, bool isCompleted) async {
+    await client.from('student_todos').update({
+      'is_completed': isCompleted,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', todoId);
+  }
+
+  Future<void> deleteStudentTodo(String todoId) async {
+    await client.from('student_todos').delete().eq('id', todoId);
+  }
+
+  // SUPABASE REALTIME HELPER
+  RealtimeChannel? subscribeToTables({
+    required String channelName,
+    required List<String> tables,
+    PostgresChangeFilter? filter,
+    required void Function() onChange,
+  }) {
+    try {
+      var channel = client.channel(channelName);
+      for (final table in tables) {
+        channel = channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          filter: filter,
+          callback: (_) => onChange(),
+        );
+      }
+      channel.subscribe();
+      return channel;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void removeRealtimeChannel(RealtimeChannel? channel) {
+    if (channel == null) return;
+    try {
+      client.removeChannel(channel);
+    } catch (_) {}
   }
 
   // ===================== ADMIN SERVICE METHODS =====================

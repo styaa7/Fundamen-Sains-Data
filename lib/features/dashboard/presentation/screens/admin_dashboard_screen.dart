@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -20,11 +22,36 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     'consultations': 0,
   };
   bool _isLoadingStats = true;
+  SupabaseService? _supabaseService;
+  RealtimeChannel? _realtimeChannel;
 
   @override
   void initState() {
     super.initState();
     _loadStats();
+    _setupRealtime();
+  }
+
+  void _setupRealtime() {
+    _supabaseService = ref.read(supabaseServiceProvider);
+    _realtimeChannel = _supabaseService!.subscribeToTables(
+      channelName: 'realtime-admin-dashboard',
+      tables: [
+        'profiles',
+        'registration_requests',
+        'topic_submissions',
+        'consultations',
+      ],
+      onChange: () {
+        if (mounted) _loadStats();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _supabaseService?.removeRealtimeChannel(_realtimeChannel);
+    super.dispose();
   }
 
   Future<void> _loadStats() async {

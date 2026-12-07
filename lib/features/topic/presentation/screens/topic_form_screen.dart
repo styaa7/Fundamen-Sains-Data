@@ -102,12 +102,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       if (mounted) {
         setState(() {
           _lecturers = list;
-          if (_selectedLecturerId == null) {
-            if (list.isNotEmpty) {
-              _selectedLecturerId = list.first['id'] as String;
-            } else {
-              _selectedLecturerId = '22222222-2222-2222-2222-222222222222';
-            }
+          if (_selectedLecturerId == null && list.isNotEmpty) {
+            _selectedLecturerId = list.first['id'] as String;
           }
           _isLoadingLecturers = false;
         });
@@ -115,7 +111,6 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _selectedLecturerId ??= '22222222-2222-2222-2222-222222222222';
           _isLoadingLecturers = false;
         });
       }
@@ -302,7 +297,20 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         ),
       );
 
-      if (shouldProceed != true) return;
+      if (shouldProceed != true || !mounted) return;
+    }
+
+    if (!mounted) return;
+    final lecturerId = _selectedLecturerId ??
+        (_lecturers.isNotEmpty ? _lecturers.first['id'] as String : null);
+    if (lecturerId == null || lecturerId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.danger,
+          content: Text('Belum ada dosen pembimbing terdaftar. Hubungi Admin.'),
+        ),
+      );
+      return;
     }
 
     setState(() => _isSubmitting = true);
@@ -314,7 +322,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       final topic = TopicSubmission(
         id: topicId,
         studentId: currentUserId,
-        lecturerId: _selectedLecturerId ?? '22222222-2222-2222-2222-222222222222',
+        lecturerId: lecturerId,
         title: _titleController.text.trim(),
         background: _backgroundController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -476,35 +484,36 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text('Memuat daftar dosen...', style: TextStyle(fontSize: 13, color: AppColors.slate500)),
                       )
-                    : DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _selectedLecturerId ?? (_lecturers.isNotEmpty ? _lecturers.first['id'] : '22222222-2222-2222-2222-222222222222'),
-                          isExpanded: true,
-                          icon: const Icon(Icons.arrow_drop_down, color: AppColors.primary),
-                          items: _lecturers.isNotEmpty
-                              ? _lecturers.map((lec) {
-                                  return DropdownMenuItem<String>(
-                                    value: lec['id'] as String,
-                                    child: Text(
-                                      '${lec['full_name']} (${lec['identifier_number'] ?? 'Dosen'})',
-                                      style: const TextStyle(fontSize: 13, color: AppColors.slate800),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  );
-                                }).toList()
-                              : [
-                                  const DropdownMenuItem<String>(
-                                    value: '22222222-2222-2222-2222-222222222222',
-                                    child: Text('Dr. Ir. Hendra Wijaya, M.T. (Dosen Default)', style: TextStyle(fontSize: 13)),
+                    : _lecturers.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              'Belum ada dosen pembimbing terdaftar.',
+                              style: TextStyle(fontSize: 13, color: AppColors.danger),
+                            ),
+                          )
+                        : DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedLecturerId ?? (_lecturers.first['id'] as String),
+                              isExpanded: true,
+                              icon: const Icon(Icons.arrow_drop_down, color: AppColors.primary),
+                              items: _lecturers.map((lec) {
+                                return DropdownMenuItem<String>(
+                                  value: lec['id'] as String,
+                                  child: Text(
+                                    '${lec['full_name']} (${lec['identifier_number'] ?? 'Dosen'})',
+                                    style: const TextStyle(fontSize: 13, color: AppColors.slate800),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedLecturerId = val);
-                            }
-                          },
-                        ),
-                      ),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _selectedLecturerId = val);
+                                }
+                              },
+                            ),
+                          ),
               ),
               const SizedBox(height: 16),
               AppTextField(

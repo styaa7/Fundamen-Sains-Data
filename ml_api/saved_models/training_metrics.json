@@ -1,59 +1,59 @@
 {
   "linear_regression": {
-    "mae": 9.05,
-    "rmse": 11.64,
-    "r2_score": 0.9786,
+    "mae": 6.14,
+    "rmse": 7.77,
+    "r2_score": 0.9792,
     "coefficients": {
-      "current_stage_order": 0.4963,
-      "overall_progress_percentage": 1.0839,
-      "days_since_start": -85.3614,
-      "total_consultations": -2.8565,
-      "total_revisions": 10.2026,
-      "avg_days_per_stage": 78.0135
+      "current_stage_order": 2.9838,
+      "overall_progress_percentage": -1.6556,
+      "days_since_start": -46.2751,
+      "total_consultations": -2.7585,
+      "total_revisions": 6.7265,
+      "avg_days_per_stage": 24.2109
     },
-    "intercept": 115.499
+    "intercept": 75.612
   },
   "logistic_regression": {
-    "accuracy": 0.9,
-    "precision": 0.9867,
-    "recall": 0.8916,
-    "f1_score": 0.9367,
-    "late_recall": 0.9412,
-    "late_precision": 0.64,
-    "late_f1_score": 0.7619,
+    "accuracy": 0.93,
+    "precision": 0.9697,
+    "recall": 0.9275,
+    "f1_score": 0.9481,
+    "late_recall": 0.9355,
+    "late_precision": 0.8529,
+    "late_f1_score": 0.8923,
     "class_weight": "balanced",
     "class_distribution": {
-      "on_time": 416,
-      "late": 84
+      "on_time": 345,
+      "late": 155
     },
     "confusion_matrix": [
       [
-        16,
-        1
+        29,
+        2
       ],
       [
-        9,
-        74
+        5,
+        64
       ]
     ],
     "confusion_matrix_detail": {
-      "true_late": 16,
-      "missed_late": 1,
-      "false_alarm_late": 9,
-      "true_on_time": 74
+      "true_late": 29,
+      "missed_late": 2,
+      "false_alarm_late": 5,
+      "true_on_time": 64
     },
     "coefficients": {
-      "current_stage_order": 2.8717,
-      "overall_progress_percentage": 1.6562,
-      "days_since_start": -0.9749,
-      "consultation_frequency": 0.5438,
-      "revision_count": -1.1741,
-      "stage_completion_rate": 1.1479,
-      "avg_lecturer_turnaround_days": -1.3415
+      "current_stage_order": 1.2627,
+      "overall_progress_percentage": 1.4103,
+      "days_since_start": -0.5118,
+      "consultation_frequency": 0.9128,
+      "revision_count": -0.8544,
+      "stage_completion_rate": 2.9274,
+      "avg_lecturer_turnaround_days": -1.2716
     }
   },
   "naive_bayes": {
-    "accuracy": 0.9,
+    "accuracy": 0.85,
     "confusion_matrix": [
       [
         20,
@@ -62,8 +62,8 @@
       ],
       [
         0,
-        18,
-        2
+        15,
+        5
       ],
       [
         0,
@@ -78,24 +78,24 @@
         "f1_score": 0.9091
       },
       "REVISION": {
-        "precision": 0.8182,
-        "recall": 0.9,
-        "f1_score": 0.8571
+        "precision": 0.7895,
+        "recall": 0.75,
+        "f1_score": 0.7692
       },
       "REJECTED": {
-        "precision": 0.8889,
+        "precision": 0.7619,
         "recall": 1.0,
-        "f1_score": 0.9412
+        "f1_score": 0.8649
       }
     },
-    "vocabulary_size": 1086,
+    "vocabulary_size": 1088,
     "data_source": "synthetic_cold_start"
   },
   "svm": {
     "accuracy": 1.0,
     "confusion_matrix": [
       [
-        10,
+        9,
         0,
         0,
         0,
@@ -105,7 +105,7 @@
       ],
       [
         0,
-        12,
+        11,
         0,
         0,
         0,
@@ -125,7 +125,7 @@
         0,
         0,
         0,
-        10,
+        9,
         0,
         0,
         0
@@ -135,7 +135,7 @@
         0,
         0,
         0,
-        10,
+        12,
         0,
         0
       ],
@@ -145,7 +145,7 @@
         0,
         0,
         0,
-        11,
+        12,
         0
       ],
       [
@@ -195,6 +195,6 @@
         "f1_score": 1.0
       }
     },
-    "vocabulary_size": 1276
+    "vocabulary_size": 1250
   }
 }
