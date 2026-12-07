@@ -51,7 +51,7 @@ class MlApiService {
   }) async {
     final response = await _post('/predict/completion-time', {
       'current_stage_order': currentStageOrder,
-      'overall_progress_percentage': overallProgressPercentage,
+      'overall_progress_percentage': overallProgressPercentage.clamp(0.0, 100.0),
       'days_since_start': daysSinceStart,
       'total_consultations': totalConsultations,
       'total_revisions': totalRevisions,
@@ -77,7 +77,7 @@ class MlApiService {
   }) async {
     final response = await _post('/predict/ontime-risk', {
       'current_stage_order': currentStageOrder,
-      'overall_progress_percentage': overallProgressPercentage,
+      'overall_progress_percentage': overallProgressPercentage.clamp(0.0, 100.0),
       'days_since_start': daysSinceStart,
       'consultation_frequency': consultationFrequency,
       'revision_count': revisionCount,
@@ -166,7 +166,7 @@ class MlApiService {
       'thesis_title': thesisTitle,
       'current_stage_order': currentStageOrder,
       'current_stage_name': currentStageName,
-      'overall_progress_percentage': overallProgressPercentage,
+      'overall_progress_percentage': overallProgressPercentage.clamp(0.0, 100.0),
       'estimated_days_remaining': estimatedDaysRemaining,
       'risk_level': riskLevel,
       'ontime_probability': ontimeProbability,
@@ -190,7 +190,7 @@ class MlApiService {
       'thesis_title': thesisTitle,
       'current_stage_order': currentStageOrder,
       'current_stage_name': currentStageName,
-      'progress_percentage': progressPercentage,
+      'progress_percentage': progressPercentage.clamp(0.0, 100.0),
       'recent_notes': recentNotes,
     });
 
@@ -211,7 +211,7 @@ class MlApiService {
       'thesis_title': thesisTitle,
       'stage_order': stageOrder,
       'stage_name': stageName,
-      'progress_percentage': progressPercentage,
+      'progress_percentage': progressPercentage.clamp(0.0, 100.0),
       'total_consultations': totalConsultations,
     });
 

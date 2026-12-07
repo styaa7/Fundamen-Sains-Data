@@ -2824,7 +2824,7 @@ class _StudentDashboardScreenState
             thesisTitle: title,
             stageOrder: _currentStageOrder,
             stageName: stageName,
-            progressPercentage: _overallProgress * 100,
+            progressPercentage: _overallProgress.clamp(0.0, 100.0).toDouble(),
             totalConsultations: _consultations.length,
           );
       if (mounted && res.tip.isNotEmpty) {
