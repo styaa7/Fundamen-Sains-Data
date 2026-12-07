@@ -129,6 +129,29 @@ class MlApiService {
   }
 
   // ===========================================================================
+  // 5. GEMINI AI ADVISOR — Pra-Review & Saran Judul Akademik
+  // ===========================================================================
+
+  /// Evaluasi kualitatif & rekomendasi alternatif judul via Gemini API di ml_api.
+  Future<AiTopicReview> reviewTopicWithAi({
+    required String title,
+    String background = '',
+    String problemFormulation = '',
+    String methodology = '',
+    String description = '',
+  }) async {
+    final response = await _post('/ai/review-topic', {
+      'title': title,
+      'background': background,
+      'problem_formulation': problemFormulation,
+      'methodology': methodology,
+      'description': description,
+    });
+
+    return AiTopicReview.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
+  // ===========================================================================
   // 5. MODEL METRICS
   // ===========================================================================
 
@@ -148,11 +171,13 @@ class MlApiService {
   ) async {
     try {
       final uri = Uri.parse('$baseUrl$path');
-      final response = await _client.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      );
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -171,7 +196,8 @@ class MlApiService {
   Future<Map<String, dynamic>> _get(String path) async {
     try {
       final uri = Uri.parse('$baseUrl$path');
-      final response = await _client.get(uri);
+      final response =
+          await _client.get(uri).timeout(const Duration(seconds: 20));
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
@@ -455,6 +481,38 @@ class TopicCategoryPrediction {
       top3Categories: top3,
       recommendedLecturers: lecturers,
       model: json['model'] as String,
+    );
+  }
+}
+
+class AiTopicReview {
+  final String summary;
+  final List<String> strengths;
+  final List<String> improvements;
+  final List<String> titleSuggestions;
+  final String model;
+
+  AiTopicReview({
+    required this.summary,
+    required this.strengths,
+    required this.improvements,
+    required this.titleSuggestions,
+    required this.model,
+  });
+
+  factory AiTopicReview.fromJson(Map<String, dynamic> json) {
+    List<String> parseList(String key) {
+      final raw = json[key];
+      if (raw is! List) return const [];
+      return raw.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+    }
+
+    return AiTopicReview(
+      summary: (json['ringkasan'] as String? ?? '').trim(),
+      strengths: parseList('kelebihan'),
+      improvements: parseList('saran_perbaikan'),
+      titleSuggestions: parseList('alternatif_judul'),
+      model: (json['model'] as String? ?? 'gemini-2.5-flash').trim(),
     );
   }
 }

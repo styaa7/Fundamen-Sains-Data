@@ -14,16 +14,20 @@ Usage:
 
 import os
 import json
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional
+
+load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
 
 # Import ML models
 from models.linear_regression_model import predict as predict_lr
 from models.logistic_regression_model import predict as predict_logr
 from models.naive_bayes_model import predict as predict_nb
 from models.svm_model import predict as predict_svm
+from models.ai_advisor import AiAdvisorError, review_topic_with_gemini
 
 # =============================================================================
 # FastAPI App Setup
@@ -147,6 +151,15 @@ class TopicCategoryRequest(BaseModel):
     }
 
 
+# --- AI Topic Advisor (Gemini) ---
+class AiTopicReviewRequest(BaseModel):
+    title: str = Field(..., min_length=5, description="Judul topik skripsi")
+    background: Optional[str] = Field("", description="Latar belakang penelitian")
+    problem_formulation: Optional[str] = Field("", description="Rumusan masalah")
+    methodology: Optional[str] = Field("", description="Metodologi penelitian")
+    description: Optional[str] = Field("", description="Deskripsi tambahan topik")
+
+
 # =============================================================================
 # API Endpoints
 # =============================================================================
@@ -162,6 +175,9 @@ def root():
                 "POST /predict/ontime-risk",
                 "POST /predict/topic-quality",
                 "POST /predict/topic-category",
+            ],
+            "ai_assistant": [
+                "POST /ai/review-topic",
             ],
             "info": [
                 "GET /models/metrics",
@@ -186,6 +202,59 @@ def predict_completion_time(request: CompletionTimeRequest):
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
 
 
+@app.post("/ai/review-topic", tags=["AI Assistant"])
+async def ai_review_topic(request: AiTopicReviewRequest):
+    """
+    ✨ Gemini AI Advisor — Evaluasi & Pertajam Topik Skripsi
+
+    Menggabungkan hasil Naive Bayes & SVM dengan Gemini API untuk
+    memberikan ringkasan evaluasi, kelebihan, saran perbaikan, dan alternatif judul.
+    """
+    title = request.title.strip()
+    background = (request.background or "").strip() or title
+    problem = (request.problem_formulation or "").strip() or title
+    methodology = (request.methodology or "").strip() or title
+    description = (request.description or "").strip() or background
+
+    try:
+        ml_quality = predict_nb(
+            {
+                "title": title,
+                "background": background,
+                "problem_formulation": problem,
+                "methodology": methodology,
+            }
+        )
+        ml_category = predict_svm(
+            {
+                "title": title,
+                "description": description,
+                "methodology": request.methodology or "",
+            }
+        )
+        ai_result = await review_topic_with_gemini(
+            title=title,
+            background=request.background or "",
+            problem_formulation=request.problem_formulation or "",
+            methodology=request.methodology or "",
+            description=request.description or "",
+            ml_quality=ml_quality,
+            ml_category=ml_category,
+        )
+        return {
+            "success": True,
+            "data": {
+                **ai_result,
+                "ml_quality": ml_quality,
+                "ml_category": ml_category,
+            },
+        }
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
+
+
 @app.post("/predict/ontime-risk", tags=["Predictions"])
 def predict_ontime_risk(request: OntimeRiskRequest):
     """
@@ -199,6 +268,59 @@ def predict_ontime_risk(request: OntimeRiskRequest):
         return {"success": True, "data": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+
+
+@app.post("/ai/review-topic", tags=["AI Assistant"])
+async def ai_review_topic(request: AiTopicReviewRequest):
+    """
+    ✨ Gemini AI Advisor — Evaluasi & Pertajam Topik Skripsi
+
+    Menggabungkan hasil Naive Bayes & SVM dengan Gemini API untuk
+    memberikan ringkasan evaluasi, kelebihan, saran perbaikan, dan alternatif judul.
+    """
+    title = request.title.strip()
+    background = (request.background or "").strip() or title
+    problem = (request.problem_formulation or "").strip() or title
+    methodology = (request.methodology or "").strip() or title
+    description = (request.description or "").strip() or background
+
+    try:
+        ml_quality = predict_nb(
+            {
+                "title": title,
+                "background": background,
+                "problem_formulation": problem,
+                "methodology": methodology,
+            }
+        )
+        ml_category = predict_svm(
+            {
+                "title": title,
+                "description": description,
+                "methodology": request.methodology or "",
+            }
+        )
+        ai_result = await review_topic_with_gemini(
+            title=title,
+            background=request.background or "",
+            problem_formulation=request.problem_formulation or "",
+            methodology=request.methodology or "",
+            description=request.description or "",
+            ml_quality=ml_quality,
+            ml_category=ml_category,
+        )
+        return {
+            "success": True,
+            "data": {
+                **ai_result,
+                "ml_quality": ml_quality,
+                "ml_category": ml_category,
+            },
+        }
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
 
 
 @app.post("/predict/topic-quality", tags=["Predictions"])
@@ -216,6 +338,59 @@ def predict_topic_quality(request: TopicQualityRequest):
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
 
 
+@app.post("/ai/review-topic", tags=["AI Assistant"])
+async def ai_review_topic(request: AiTopicReviewRequest):
+    """
+    ✨ Gemini AI Advisor — Evaluasi & Pertajam Topik Skripsi
+
+    Menggabungkan hasil Naive Bayes & SVM dengan Gemini API untuk
+    memberikan ringkasan evaluasi, kelebihan, saran perbaikan, dan alternatif judul.
+    """
+    title = request.title.strip()
+    background = (request.background or "").strip() or title
+    problem = (request.problem_formulation or "").strip() or title
+    methodology = (request.methodology or "").strip() or title
+    description = (request.description or "").strip() or background
+
+    try:
+        ml_quality = predict_nb(
+            {
+                "title": title,
+                "background": background,
+                "problem_formulation": problem,
+                "methodology": methodology,
+            }
+        )
+        ml_category = predict_svm(
+            {
+                "title": title,
+                "description": description,
+                "methodology": request.methodology or "",
+            }
+        )
+        ai_result = await review_topic_with_gemini(
+            title=title,
+            background=request.background or "",
+            problem_formulation=request.problem_formulation or "",
+            methodology=request.methodology or "",
+            description=request.description or "",
+            ml_quality=ml_quality,
+            ml_category=ml_category,
+        )
+        return {
+            "success": True,
+            "data": {
+                **ai_result,
+                "ml_quality": ml_quality,
+                "ml_category": ml_category,
+            },
+        }
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
+
+
 @app.post("/predict/topic-category", tags=["Predictions"])
 def predict_topic_category(request: TopicCategoryRequest):
     """
@@ -229,6 +404,59 @@ def predict_topic_category(request: TopicCategoryRequest):
         return {"success": True, "data": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
+
+
+@app.post("/ai/review-topic", tags=["AI Assistant"])
+async def ai_review_topic(request: AiTopicReviewRequest):
+    """
+    ✨ Gemini AI Advisor — Evaluasi & Pertajam Topik Skripsi
+
+    Menggabungkan hasil Naive Bayes & SVM dengan Gemini API untuk
+    memberikan ringkasan evaluasi, kelebihan, saran perbaikan, dan alternatif judul.
+    """
+    title = request.title.strip()
+    background = (request.background or "").strip() or title
+    problem = (request.problem_formulation or "").strip() or title
+    methodology = (request.methodology or "").strip() or title
+    description = (request.description or "").strip() or background
+
+    try:
+        ml_quality = predict_nb(
+            {
+                "title": title,
+                "background": background,
+                "problem_formulation": problem,
+                "methodology": methodology,
+            }
+        )
+        ml_category = predict_svm(
+            {
+                "title": title,
+                "description": description,
+                "methodology": request.methodology or "",
+            }
+        )
+        ai_result = await review_topic_with_gemini(
+            title=title,
+            background=request.background or "",
+            problem_formulation=request.problem_formulation or "",
+            methodology=request.methodology or "",
+            description=request.description or "",
+            ml_quality=ml_quality,
+            ml_category=ml_category,
+        )
+        return {
+            "success": True,
+            "data": {
+                **ai_result,
+                "ml_quality": ml_quality,
+                "ml_category": ml_category,
+            },
+        }
+    except AiAdvisorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI review error: {str(exc)}")
 
 
 @app.get("/models/metrics", tags=["Model Info"])

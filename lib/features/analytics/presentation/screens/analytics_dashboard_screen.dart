@@ -5,7 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/services/ml_api_service.dart';
+import '../../../../core/widgets/ai_topic_review_card.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/bento_shell.dart';
 
 /// Analytics Dashboard Screen — Unified Light Modern Editorial Bento
@@ -484,6 +486,8 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
 
   TopicQualityPrediction? _result;
   bool _loading = false;
+  AiTopicReview? _aiReview;
+  bool _loadingAi = false;
   String? _error;
 
   Future<void> _predict() async {
@@ -514,6 +518,39 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
         _error = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _reviewWithGemini() async {
+    final title = _titleCtrl.text.trim();
+    if (title.length < 5) {
+      setState(() => _error = 'Judul minimal 5 karakter untuk ulasan Gemini AI');
+      return;
+    }
+    setState(() {
+      _loadingAi = true;
+      _error = null;
+    });
+    try {
+      final review = await widget.mlApi.reviewTopicWithAi(
+        title: title,
+        background: _bgCtrl.text.trim(),
+        problemFormulation: _problemCtrl.text.trim(),
+        methodology: _methodCtrl.text.trim(),
+      );
+      if (mounted) {
+        setState(() {
+          _aiReview = review;
+          _loadingAi = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loadingAi = false;
+        });
+      }
     }
   }
 
@@ -568,6 +605,37 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
         ),
         const SizedBox(height: 16),
         _buildPredictButton(_predict, _loading, label: 'Evaluasi Kualitas Topik'),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _loadingAi ? null : _reviewWithGemini,
+            icon: _loadingAi
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.accent,
+                    ),
+                  )
+                : const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.accent),
+            label: Text(
+              _loadingAi ? 'Meminta Ulasan Gemini AI...' : 'Pertajam Topik & Judul (Gemini AI)',
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.accentLight,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              side: BorderSide(color: AppColors.accent.withValues(alpha: 0.28)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ),
       ],
     );
 
@@ -575,6 +643,16 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) _buildErrorCard(_error!),
+        if (_aiReview != null) ...[
+          AiTopicReviewCard(
+            review: _aiReview!,
+            onApplyTitle: (newTitle) {
+              setState(() => _titleCtrl.text = newTitle);
+              AppSnackBar.success(context, 'Judul diperbarui dari saran Gemini AI.');
+            },
+          ),
+          const SizedBox(height: 14),
+        ],
         if (_result != null)
           _buildResultCard(
             icon: _statusIcon(_result!.predictedStatus),
@@ -606,7 +684,7 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
               ),
             ],
           ).animate().fadeIn(duration: 350.ms)
-        else
+        else if (_aiReview == null)
           _buildEmptyResultHint(
             title: 'Pra-Evaluasi Topik Otomatis',
             description:

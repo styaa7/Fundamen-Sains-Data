@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/services/ml_api_service.dart';
+import '../../../../core/widgets/ai_topic_review_card.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -34,11 +36,15 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
   final _methodologyController = TextEditingController();
   bool _isSubmitting = false;
 
-  // AI Assistant State (Naive Bayes & SVM)
+  // AI Assistant State (Naive Bayes, SVM & Gemini AI)
   bool _isAnalyzingAi = false;
   TopicQualityPrediction? _qualityPrediction;
   TopicCategoryPrediction? _categoryPrediction;
   String? _aiAnalysisError;
+
+  bool _isReviewingGemini = false;
+  AiTopicReview? _aiReview;
+  String? _geminiError;
 
   TopicSubmission? _editingTopic;
   bool _isLoadingInitial = false;
@@ -223,7 +229,56 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         setState(() {
           _isAnalyzingAi = false;
           _aiAnalysisError =
-              'Gagal terhubung ke ML API ($e). Pastikan server FastAPI di ml_api sedang aktif di localhost:8000.';
+              'Gagal terhubung ke ML API ($e). Pastikan server ML API aktif.';
+        });
+      }
+    }
+  }
+
+  Future<void> _reviewTopicWithGemini() async {
+    final title = _titleController.text.trim();
+    final background = _backgroundController.text.trim();
+    final description = _descriptionController.text.trim();
+    final problem = _problemController.text.trim();
+    final methodology = _methodologyController.text.trim();
+
+    if (title.length < 5) {
+      AppSnackBar.info(
+        context,
+        'Ketik judul minimal 5 karakter terlebih dahulu untuk ulasan Gemini AI.',
+      );
+      return;
+    }
+
+    setState(() {
+      _isReviewingGemini = true;
+      _geminiError = null;
+    });
+
+    try {
+      final mlApi = ref.read(mlApiServiceProvider);
+      final review = await mlApi.reviewTopicWithAi(
+        title: title,
+        background: background,
+        problemFormulation: problem,
+        methodology: methodology,
+        description: description,
+      );
+      if (mounted) {
+        setState(() {
+          _aiReview = review;
+          _isReviewingGemini = false;
+        });
+        AppSnackBar.success(
+          context,
+          'Ulasan & alternatif judul dari Gemini AI siap ditinjau.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isReviewingGemini = false;
+          _geminiError = 'Gagal memuat ulasan Gemini AI: $e';
         });
       }
     }
@@ -749,7 +804,45 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             isFullWidth: true,
             isLoading: _isAnalyzingAi,
           ),
-          if (_aiAnalysisError != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _isReviewingGemini ? null : _reviewTopicWithGemini,
+            icon: _isReviewingGemini
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.accent,
+                    ),
+                  )
+                : const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 18,
+                    color: AppColors.accent,
+                  ),
+            label: Text(
+              _isReviewingGemini
+                  ? 'Meminta Ulasan Gemini AI...'
+                  : (_aiReview != null
+                      ? 'Perbarui Ulasan Gemini AI'
+                      : 'Pertajam Topik & Judul (Gemini AI)'),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: AppColors.accentLight,
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
+              side: BorderSide(color: AppColors.accent.withValues(alpha: 0.28)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          if (_aiAnalysisError != null || _geminiError != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -767,13 +860,28 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _aiAnalysisError!,
+                      _aiAnalysisError ?? _geminiError!,
                       style: const TextStyle(
                           fontSize: 12, color: AppColors.danger, height: 1.3),
                     ),
                   ),
                 ],
               ),
+            ),
+          ],
+          if (_aiReview != null) ...[
+            const SizedBox(height: 16),
+            AiTopicReviewCard(
+              review: _aiReview!,
+              onApplyTitle: (newTitle) {
+                setState(() {
+                  _titleController.text = newTitle;
+                });
+                AppSnackBar.success(
+                  context,
+                  'Judul usulan diperbarui dari saran Gemini AI.',
+                );
+              },
             ),
           ],
           if (hasResults) ...[

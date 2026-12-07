@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skripsiflow/app/theme/app_theme.dart';
+import 'package:skripsiflow/core/services/ml_api_service.dart';
+import 'package:skripsiflow/core/widgets/ai_topic_review_card.dart';
 import 'package:skripsiflow/core/widgets/app_button.dart';
 import 'package:skripsiflow/core/widgets/bento_shell.dart';
 import 'package:skripsiflow/core/widgets/double_back_exit_scope.dart';
@@ -428,5 +430,43 @@ void main() {
     );
     expect(find.text('Memproses...'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('AiTopicReviewCard renders Gemini feedback and applies suggested title',
+      (WidgetTester tester) async {
+    String? appliedTitle;
+    final review = AiTopicReview.fromJson({
+      'ringkasan': 'Topik sudah relevan namun ruang lingkup dataset perlu diperjelas.',
+      'kelebihan': ['Objek penelitian spesifik'],
+      'saran_perbaikan': ['Tambahkan metrik evaluasi F1-Score'],
+      'alternatif_judul': ['Klasifikasi Sentimen Berbasis IndoBERT pada Ulasan Kampus'],
+      'model': 'gemini-2.5-flash',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AiTopicReviewCard(
+              review: review,
+              onApplyTitle: (val) => appliedTitle = val,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Ulasan & Saran Gemini AI'), findsOneWidget);
+    expect(find.text('gemini-2.5-flash'), findsOneWidget);
+    expect(find.text('Objek penelitian spesifik'), findsOneWidget);
+    expect(find.text('Tambahkan metrik evaluasi F1-Score'), findsOneWidget);
+
+    await tester.tap(find.text('Pakai'));
+    await tester.pump();
+    expect(
+      appliedTitle,
+      'Klasifikasi Sentimen Berbasis IndoBERT pada Ulasan Kampus',
+    );
   });
 }
