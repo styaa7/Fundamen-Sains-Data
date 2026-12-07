@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 
-class AppCard extends StatelessWidget {
+class AppCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final Color? backgroundColor;
-  final Border? border;
+  final BoxBorder? border;
+  final double borderRadius;
 
   const AppCard({
     super.key,
@@ -15,35 +16,80 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.backgroundColor,
     this.border,
+    this.borderRadius = 16,
   });
 
   @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+class _AppCardState extends State<AppCard> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    Widget card = Container(
-      padding: padding,
+    final interactive = widget.onTap != null;
+    final defaultBorder = widget.border ??
+        Border.all(
+          color: _isHovered && interactive
+              ? AppColors.primary.withValues(alpha: 0.4)
+              : AppColors.border,
+          width: 1,
+        );
+
+    final card = AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      padding: widget.padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: border ?? Border.all(color: AppColors.border, width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(15, 23, 42, 0.03),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: widget.backgroundColor ?? AppColors.white,
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        border: defaultBorder,
+        boxShadow: _isHovered && interactive
+            ? const [
+                BoxShadow(
+                  color: Color.fromRGBO(15, 118, 110, 0.08),
+                  blurRadius: 16,
+                  offset: Offset(0, 4),
+                ),
+              ]
+            : const [
+                BoxShadow(
+                  color: Color.fromRGBO(24, 24, 27, 0.02),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
-      child: child,
+      child: widget.child,
     );
 
-    if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: card,
-      );
-    }
+    if (!interactive) return card;
 
-    return card;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() {
+        _isHovered = false;
+        _isPressed = false;
+      }),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.988 : 1.0,
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOutCubic,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            onTapDown: (_) => setState(() => _isPressed = true),
+            onTapUp: (_) => setState(() => _isPressed = false),
+            onTapCancel: () => setState(() => _isPressed = false),
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            child: card,
+          ),
+        ),
+      ),
+    );
   }
 }

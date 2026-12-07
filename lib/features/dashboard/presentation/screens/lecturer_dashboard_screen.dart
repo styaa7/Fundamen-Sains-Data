@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/models/topic_change_request_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/notification_bell_button.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -590,612 +593,622 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).userProfile;
+    final isDesktop = BentoResponsive.isDesktop(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: Column(
+    return BentoShell(
+      activeRoute: '/lecturer/dashboard',
+      pendingBadgeCount: _pendingTopicsCount,
+      title: 'Selamat Siang, ${user?.fullName ?? 'Dosen Pembimbing'}',
+      subtitle: 'NIDN: ${user?.identifierNumber ?? '-'} • ${user?.studyProgram ?? 'Pembimbing Akademik'}',
+      titleBadge: const BentoPillBadge(
+        label: 'Dosen Pembimbing',
+        color: AppColors.primary,
+        backgroundColor: AppColors.primaryLight,
+      ),
+      mobileAppBarTitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            user?.fullName ?? 'Dosen Pembimbing',
+            style: AppTheme.displayFont(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate900,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            'NIDN: ${user?.identifierNumber ?? "-"}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: AppColors.slate500,
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        const NotificationBellButton(
+          routePath: '/lecturer/notifications',
+          icon: Icons.notifications_none_rounded,
+        ),
+        IconButton(
+          tooltip: 'Profil Dosen',
+          icon: const Icon(Icons.person_outline_rounded),
+          onPressed: () => context.push('/lecturer/profile'),
+        ),
+      ],
+      onRefresh: _loadDashboardData,
+      child: isDesktop
+          ? _buildDesktopBentoLayout()
+          : _buildMobileBentoLayout(),
+    );
+  }
+
+  Widget _buildKpiRow({required bool isDesktop}) {
+    final cards = [
+      BentoKpiCard(
+        label: 'Bimbingan Aktif',
+        value: _isLoading ? '...' : '${_theses.length} Mhs',
+        caption: 'Mahasiswa bimbingan',
+        icon: Icons.people_outline_rounded,
+        accentColor: AppColors.primary,
+        accentBackground: AppColors.primaryLight,
+        onTap: () => context.go('/lecturer/students'),
+      ),
+      BentoKpiCard(
+        label: 'Review Topik',
+        value: _isLoading ? '...' : '$_pendingTopicsCount Baru',
+        caption: 'Menunggu evaluasi',
+        icon: Icons.assignment_outlined,
+        accentColor: AppColors.accent,
+        accentBackground: AppColors.accentLight,
+        onTap: () => context.go('/lecturer/submissions'),
+      ),
+      BentoKpiCard(
+        label: 'Jadwal Konsultasi',
+        value: _isLoading ? '...' : '${_consultations.length} Sesi',
+        caption: 'Jadwal bimbingan WIB',
+        icon: Icons.event_available_outlined,
+        accentColor: AppColors.success,
+        accentBackground: AppColors.successLight,
+        onTap: () => context.go('/lecturer/consultations'),
+      ),
+      BentoKpiCard(
+        label: 'Ganti Topik',
+        value: _isLoading ? '...' : '${_changeRequests.length} Ajuan',
+        caption: _changeRequests.isNotEmpty ? 'Perlu respon dosen' : 'Tidak ada antrean',
+        icon: Icons.swap_horiz_rounded,
+        accentColor: AppColors.warning,
+        accentBackground: AppColors.warningLight,
+      ),
+    ];
+
+    if (isDesktop) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 16),
+              Expanded(child: cards[i]),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: cards[0]),
+              const SizedBox(width: 10),
+              Expanded(child: cards[1]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: cards[2]),
+              const SizedBox(width: 10),
+              Expanded(child: cards[3]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopBentoLayout() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildKpiRow(isDesktop: true)
+            .animate()
+            .fadeIn(duration: 260.ms)
+            .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
+        const SizedBox(height: 20),
+        if (_changeRequests.isNotEmpty) ...[
+          _buildChangeRequestsSection()
+              .animate()
+              .fadeIn(delay: 60.ms, duration: 260.ms),
+          const SizedBox(height: 20),
+        ],
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              user?.fullName ?? 'Dosen Pembimbing',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Expanded(
+              flex: 7,
+              child: _buildRoadmapApprovalsSection()
+                  .animate()
+                  .fadeIn(delay: 90.ms, duration: 280.ms)
+                  .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
             ),
-            Text(
-              'NIDN: ${user?.identifierNumber ?? "-"}',
-              style: const TextStyle(fontSize: 12, color: AppColors.slate500, fontWeight: FontWeight.normal),
+            const SizedBox(width: 20),
+            Expanded(
+              flex: 5,
+              child: _buildConsultationsSection()
+                  .animate()
+                  .fadeIn(delay: 140.ms, duration: 280.ms)
+                  .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
             ),
           ],
         ),
-        actions: [
-          const NotificationBellButton(
-            routePath: '/lecturer/notifications',
-            icon: Icons.notifications_none_rounded,
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_outline_rounded),
-            onPressed: () => context.push('/lecturer/profile'),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadDashboardData,
-        color: AppColors.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Metric Counters
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Mahasiswa',
-                        value: _isLoading ? '...' : '${_theses.length}',
-                        subValue: 'Bimbingan Aktif',
-                        icon: Icons.people_outline_rounded,
-                        color: AppColors.primary,
-                        onTap: () => context.push('/lecturer/students'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Review Topik',
-                        value: _isLoading ? '...' : '$_pendingTopicsCount',
-                        subValue: 'Menunggu',
-                        icon: Icons.assignment_outlined,
-                        color: AppColors.warning,
-                        onTap: () => context.push('/lecturer/submissions'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Konsultasi',
-                        value: _isLoading ? '...' : '${_consultations.length}',
-                        subValue: 'Jadwal',
-                        icon: Icons.event_available_outlined,
-                        color: AppColors.success,
-                        onTap: () => context.push('/lecturer/consultations'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
+      ],
+    );
+  }
 
-              // ============================================================
-              // PERMOHONAN PERGANTIAN TOPIK MAHASISWA
-              // ============================================================
-              if (_changeRequests.isNotEmpty) ...[
+  Widget _buildMobileBentoLayout() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildKpiRow(isDesktop: false)
+            .animate()
+            .fadeIn(duration: 260.ms)
+            .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
+        const SizedBox(height: 20),
+        if (_changeRequests.isNotEmpty) ...[
+          _buildChangeRequestsSection(),
+          const SizedBox(height: 20),
+        ],
+        _buildRoadmapApprovalsSection()
+            .animate()
+            .fadeIn(delay: 90.ms, duration: 260.ms),
+        const SizedBox(height: 20),
+        _buildConsultationsSection()
+            .animate()
+            .fadeIn(delay: 140.ms, duration: 260.ms),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget _buildChangeRequestsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningLight,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.swap_horiz_rounded, color: AppColors.warning, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Permohonan Pergantian Topik',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            BentoPillBadge(
+              label: '${_changeRequests.length} Permohonan',
+              color: AppColors.warning,
+              backgroundColor: AppColors.warningLight,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ..._changeRequests.map((req) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: AppColors.warningLight,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.swap_horiz_rounded, color: AppColors.warning, size: 18),
-                          ),
-                          const SizedBox(width: 8),
-                          const Flexible(
-                            child: Text(
-                              'Permohonan Pergantian Topik',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        req.studentName ?? 'Mahasiswa Bimbingan',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningLight,
-                        borderRadius: BorderRadius.circular(20),
+                    const BentoPillBadge(
+                      label: 'Perlu Respon',
+                      color: AppColors.warning,
+                      backgroundColor: AppColors.warningLight,
+                    ),
+                  ],
+                ),
+                Text(
+                  'NIM: ${req.studentNim ?? "-"} • Diajukan: ${AppDateFormat.formatMedium(req.requestedAt)}',
+                  style: const TextStyle(fontSize: 11, color: AppColors.slate500),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Judul Skripsi Saat Ini: ${req.currentTopicTitle ?? "-"}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.slate50,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Alasan Mengapa Ganti Topik:',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.slate500),
                       ),
-                      child: Text(
-                        '${_changeRequests.length} Permohonan',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '"${req.reason}"',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate800,
+                          fontStyle: FontStyle.italic,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.danger,
+                          side: const BorderSide(color: AppColors.danger),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        onPressed: () => _showRejectTopicChangeDialog(req),
+                        child: const Text('Tolak', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          foregroundColor: AppColors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        onPressed: () => _showApproveTopicChangeDialog(req),
+                        icon: const Icon(Icons.check_rounded, size: 16),
+                        label: const Text('Setujui Ganti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                ..._changeRequests.map((req) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildRoadmapApprovalsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.slate900.withValues(alpha: 0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Persetujuan Roadmap Mahasiswa',
+                      style: AppTheme.displayFont(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_theses.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => context.go('/lecturer/students'),
+                borderRadius: BorderRadius.circular(20),
+                child: BentoPillBadge(
+                  label: '${_theses.length} Mahasiswa',
+                  color: AppColors.primary,
+                  backgroundColor: AppColors.primaryLight,
+                  icon: Icons.arrow_forward_rounded,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Roadmap mahasiswa hanya dapat dilanjutkan ke tahap berikutnya setelah Anda memberikan persetujuan.',
+          style: TextStyle(fontSize: 11.5, color: AppColors.slate500),
+        ),
+        const SizedBox(height: 12),
+        if (_isLoading)
+          const LoadingShimmer()
+        else if (_theses.isEmpty)
+          const AppCard(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: Column(
+                children: [
+                  Icon(Icons.assignment_turned_in_outlined, size: 40, color: AppColors.slate300),
+                  SizedBox(height: 8),
+                  Text(
+                    'Belum Ada Mahasiswa Bimbingan yang Memerlukan Persetujuan',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.slate600),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Persetujuan usulan topik skripsi akan mengaktifkan roadmap mahasiswa di sini.',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.slate400),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _theses.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final thesis = _theses[index];
+              final currentStage = thesis['current_stage_order'] as int? ?? 1;
+              final isCompletedAll = currentStage >= 8 &&
+                  ((thesis['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0) >= 100.0;
+              final stageName = _stageNames.length >= currentStage
+                  ? _stageNames[currentStage - 1]
+                  : 'Tahap $currentStage';
+              final student = thesis['student_profile'];
+              final studentName = student?['full_name'] ?? 'Mahasiswa';
+              final studentNim = student?['identifier_number'] ?? '-';
+              final progress = ((thesis['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0) / 100.0;
+
+              return AppCard(
+                padding: const EdgeInsets.all(16),
+                onTap: () async {
+                  await context.push('/lecturer/students/detail', extra: thesis);
+                  _loadDashboardData();
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                req.studentName ?? 'Mahasiswa Bimbingan',
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.warningLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text('Perlu Respon', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.warning)),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'NIM: ${req.studentNim ?? "-"} • Diajukan: ${AppDateFormat.formatMedium(req.requestedAt)}',
-                          style: const TextStyle(fontSize: 11, color: AppColors.slate500),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Judul Skripsi Saat Ini: ${req.currentTopicTitle ?? "-"}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.slate50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.border),
-                          ),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Alasan Mengapa Ganti Topik:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.slate500)),
-                              const SizedBox(height: 4),
                               Text(
-                                '"${req.reason}"',
-                                style: const TextStyle(fontSize: 12, color: AppColors.slate800, fontStyle: FontStyle.italic, height: 1.3),
+                                studentName,
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'NIM: $studentNim',
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.slate500),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.danger,
-                                  side: const BorderSide(color: AppColors.danger),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                ),
-                                onPressed: () => _showRejectTopicChangeDialog(req),
-                                child: const Text('Tolak', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.success,
-                                  foregroundColor: AppColors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                ),
-                                onPressed: () => _showApproveTopicChangeDialog(req),
-                                icon: const Icon(Icons.check_rounded, size: 16),
-                                label: const Text('Setujui Ganti', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                              ),
-                            ),
-                          ],
+                        BentoPillBadge(
+                          label: isCompletedAll ? 'Lulus / Selesai' : 'Tahap $currentStage dari 8',
+                          color: isCompletedAll ? AppColors.success : AppColors.primary,
+                          backgroundColor: isCompletedAll ? AppColors.successLight : AppColors.primaryLight,
                         ),
                       ],
                     ),
-                  );
-                }),
-                const SizedBox(height: 20),
-              ],
-
-              // ============================================================
-              // 2. DEDICATED SECTION: VERIFIKASI & PERSETUJUAN ROADMAP MAHASISWA
-              // ============================================================
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Row(
+                    const SizedBox(height: 8),
+                    Text(
+                      thesis['title'] ?? 'Skripsi',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: AppColors.slate700),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(8),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.flag_outlined, size: 14, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Tahap Berjalan: $stageName',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.slate700),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
-                          child: const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 18),
                         ),
                         const SizedBox(width: 8),
-                        const Flexible(
-                          child: Text(
-                            'Persetujuan Roadmap Mahasiswa',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                          ),
+                        Text(
+                          '${(progress * 100).toInt()}% Selesai',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
                         ),
                       ],
                     ),
-                  ),
-                  if (_theses.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () => context.push('/lecturer/students'),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    const SizedBox(height: 6),
+                    BentoProgressBar(
+                      value: progress,
+                      height: 7,
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.slate100,
+                    ),
+                    const SizedBox(height: 12),
+                    if (!isCompletedAll)
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            elevation: 0,
+                          ),
+                          onPressed: () => _showApproveStageDialog(thesis),
+                          icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+                          label: Text(
+                            'Setujui Tahap $currentStage & Lanjut',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(20),
+                          color: AppColors.successLight,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${_theses.length} Mahasiswa',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
-                            ),
-                            const SizedBox(width: 3),
-                            const Icon(Icons.arrow_forward_ios_rounded, size: 9, color: AppColors.primary),
-                          ],
+                        child: const Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.stars_rounded, color: AppColors.success, size: 16),
+                              SizedBox(width: 6),
+                              Text(
+                                'Seluruh Tahapan Skripsi Telah Selesai',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.success),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
-                ],
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Roadmap mahasiswa hanya dapat dilanjutkan ke tahap berikutnya setelah Anda memberikan persetujuan.',
-                style: TextStyle(fontSize: 11, color: AppColors.slate500),
-              ),
-              const SizedBox(height: 12),
-
-              if (_isLoading)
-                const LoadingShimmer()
-              else if (_theses.isEmpty)
-                const AppCard(
-                  padding: EdgeInsets.all(20),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(Icons.assignment_turned_in_outlined, size: 40, color: AppColors.slate300),
-                        SizedBox(height: 8),
-                        Text(
-                          'Belum Ada Mahasiswa Bimbingan yang Memerlukan Persetujuan',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate600),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'Persetujuan usulan topik skripsi akan mengaktifkan roadmap mahasiswa di sini.',
-                          style: TextStyle(fontSize: 11, color: AppColors.slate400),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _theses.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final thesis = _theses[index];
-                    final currentStage = thesis['current_stage_order'] as int? ?? 1;
-                    final isCompletedAll = currentStage >= 8 &&
-                        ((thesis['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0) >= 100.0;
-                    final stageName = _stageNames.length >= currentStage ? _stageNames[currentStage - 1] : 'Tahap $currentStage';
-                    final student = thesis['student_profile'];
-                    final studentName = student?['full_name'] ?? 'Mahasiswa';
-                    final studentNim = student?['identifier_number'] ?? '-';
-                    final progress = ((thesis['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0) / 100.0;
-
-                    return AppCard(
-                      padding: const EdgeInsets.all(14),
-                      onTap: () async {
-                        await context.push('/lecturer/students/detail', extra: thesis);
-                        _loadDashboardData();
-                      },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      studentName,
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'NIM: $studentNim',
-                                      style: const TextStyle(fontSize: 11, color: AppColors.slate500),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: isCompletedAll ? AppColors.successLight : AppColors.primaryLight,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  isCompletedAll ? 'Lulus / Selesai' : 'Tahap $currentStage dari 8',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: isCompletedAll ? AppColors.success : AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            thesis['title'] ?? 'Skripsi',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.slate700),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 10),
-                          // Stage pill & progress
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.flag_rounded, size: 14, color: AppColors.primary),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        'Tahap Berjalan: $stageName',
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate700),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${(progress * 100).toInt()}% Selesai',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 6,
-                              backgroundColor: AppColors.slate100,
-                              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Lihat Detail Topik & Roadmap',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
-                              ),
-                              SizedBox(width: 4),
-                              Icon(Icons.arrow_forward_ios_rounded, size: 10, color: AppColors.primary),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          // Direct Action: Setujui Lanjut Tahap
-                          if (!isCompletedAll)
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: AppColors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  elevation: 0,
-                                ),
-                                onPressed: () => _showApproveStageDialog(thesis),
-                                icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
-                                label: Text(
-                                  'Setujui Tahap $currentStage & Lanjut',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            )
-                          else
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.stars_rounded, color: AppColors.success, size: 16),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'Seluruh Tahapan Skripsi Telah Selesai',
-                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF166534)),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
-
-              const SizedBox(height: 24),
-
-              // ============================================================
-              // 3. JADWAL KONSULTASI HARI INI
-              // ============================================================
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Konsultasi Bimbingan',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/lecturer/consultations'),
-                    child: const Text('Lihat Semua', style: TextStyle(fontSize: 12)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (_consultations.isEmpty)
-                const AppCard(
-                  padding: EdgeInsets.all(16),
-                  child: Center(
-                    child: Text(
-                      'Belum ada jadwal konsultasi mendatang.',
-                      style: TextStyle(fontSize: 12, color: AppColors.slate500),
-                    ),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _consultations.take(3).length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final c = _consultations.take(3).elementAt(index);
-                    final studentName = c.studentName ?? 'Mahasiswa';
-                    final time = '${AppDateFormat.formatFull(c.scheduledStart)} • ${AppDateFormat.formatTime(c.scheduledStart)} WIB';
-                    return _ConsultationItem(
-                      name: studentName,
-                      time: time,
-                      agenda: c.agenda,
-                      status: c.status.name,
-                      onAction: () => context.push('/lecturer/consultations'),
-                    );
-                  },
-                ),
-            ],
+              );
+            },
           ),
-        ),
-      ),
+      ],
     );
   }
-}
 
-class _MetricCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final String subValue;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  const _MetricCard({
-    required this.title,
-    required this.value,
-    required this.subValue,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(12),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate600),
-                ),
+  Widget _buildConsultationsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Konsultasi Bimbingan',
+              style: AppTheme.displayFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.slate900,
               ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 15, color: color),
+            ),
+            TextButton(
+              onPressed: () => context.go('/lecturer/consultations'),
+              child: const Text('Lihat Semua', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_consultations.isEmpty)
+          const AppCard(
+            padding: EdgeInsets.all(20),
+            child: Center(
+              child: Text(
+                'Belum ada jadwal konsultasi mendatang.',
+                style: TextStyle(fontSize: 12, color: AppColors.slate500),
               ),
-            ],
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _consultations.take(4).length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final c = _consultations.take(4).elementAt(index);
+              final studentName = c.studentName ?? 'Mahasiswa';
+              final time =
+                  '${AppDateFormat.formatFull(c.scheduledStart)} • ${AppDateFormat.formatTime(c.scheduledStart)} WIB';
+              return _ConsultationItem(
+                name: studentName,
+                time: time,
+                agenda: c.agenda,
+                status: c.status.name,
+                onAction: () => context.go('/lecturer/consultations'),
+              );
+            },
           ),
-          const SizedBox(height: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.slate900),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subValue,
-                style: const TextStyle(fontSize: 10.5, color: AppColors.slate500),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

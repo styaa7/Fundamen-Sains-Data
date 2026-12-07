@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/registration_request_model.dart';
 import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/double_back_exit_scope.dart';
 import '../controllers/auth_controller.dart';
 
 class GoogleRegistrationScreen extends ConsumerStatefulWidget {
@@ -21,9 +23,7 @@ class GoogleRegistrationScreen extends ConsumerStatefulWidget {
 
 class _GoogleRegistrationScreenState
     extends ConsumerState<GoogleRegistrationScreen> {
-  static const String _uiiName = 'Universitas Islam Indonesia';
-
-  static const Map<String, List<String>> _uiiFacultiesAndPrograms = {
+  static const Map<String, List<String>> _campusFacultiesAndPrograms = {
     'Fakultas Teknologi Industri (FTI)': [
       'Informatika',
       'Sains Data',
@@ -68,8 +68,8 @@ class _GoogleRegistrationScreenState
     ],
   };
 
-  static final List<String> _allUiiDepartments = [
-    for (final programs in _uiiFacultiesAndPrograms.values) ...programs,
+  static final List<String> _allDepartments = [
+    for (final programs in _campusFacultiesAndPrograms.values) ...programs,
   ];
 
   static final List<String> _recentAcademicYears = List.generate(
@@ -80,7 +80,7 @@ class _GoogleRegistrationScreenState
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _idNumCtrl = TextEditingController();
-  final _universityCtrl = TextEditingController(text: _uiiName);
+  final _universityCtrl = TextEditingController();
   final _facultyCtrl = TextEditingController();
   final _studyProgramCtrl = TextEditingController();
   final _departmentCtrl = TextEditingController();
@@ -113,13 +113,12 @@ class _GoogleRegistrationScreenState
     if (_initializedFromState) return;
     _initializedFromState = true;
 
-    _universityCtrl.text = _uiiName;
-
     final req = auth.registrationRequest;
     if (req != null) {
       _selectedRole = req.requestedRole;
       _nameCtrl.text = req.fullName;
       _idNumCtrl.text = req.identifierNumber;
+      _universityCtrl.text = req.universityName ?? '';
       if (req.academicYear != null &&
           _recentAcademicYears.contains(req.academicYear)) {
         _selectedAcademicYear = req.academicYear!;
@@ -129,9 +128,9 @@ class _GoogleRegistrationScreenState
       _phoneCtrl.text = req.phoneNumber ?? '';
 
       if (req.faculty != null && req.faculty!.isNotEmpty) {
-        if (_uiiFacultiesAndPrograms.containsKey(req.faculty)) {
+        if (_campusFacultiesAndPrograms.containsKey(req.faculty)) {
           _selectedFaculty = req.faculty;
-          final programs = _uiiFacultiesAndPrograms[req.faculty]!;
+          final programs = _campusFacultiesAndPrograms[req.faculty]!;
           if (req.studyProgram != null && programs.contains(req.studyProgram)) {
             _selectedStudyProgram = req.studyProgram;
           } else {
@@ -147,7 +146,7 @@ class _GoogleRegistrationScreenState
       }
 
       if (req.department != null && req.department!.isNotEmpty) {
-        if (_allUiiDepartments.contains(req.department)) {
+        if (_allDepartments.contains(req.department)) {
           _selectedDepartment = req.department;
         } else {
           _selectedDepartment = '__OTHER__';
@@ -232,7 +231,7 @@ class _GoogleRegistrationScreenState
               fullName: _nameCtrl.text.trim(),
               identifierNumber: _idNumCtrl.text.trim(),
               phoneNumber: _phoneCtrl.text.trim(),
-              universityName: _uiiName,
+              universityName: _universityCtrl.text.trim(),
               faculty:
                   _selectedRole == UserRole.mahasiswa ? resolvedFaculty : null,
               studyProgram: _selectedRole == UserRole.mahasiswa
@@ -298,22 +297,38 @@ class _GoogleRegistrationScreenState
     final req = auth.registrationRequest;
     final showStatusScreen = req != null && !_isEditingRejected;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
+    return DoubleBackExitScope(
+      child: Scaffold(
+        backgroundColor: AppColors.slate50,
       appBar: AppBar(
         title: Text(
           showStatusScreen
               ? 'Status Verifikasi Akun'
               : 'Daftar & Verifikasi Identitas',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          style: AppTheme.displayFont(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.slate900,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.border),
         ),
         actions: [
-          TextButton.icon(
-            onPressed: auth.isLoading ? null : _handleLogout,
-            icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.danger),
-            label: const Text(
-              'Keluar',
-              style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton.icon(
+              onPressed: auth.isLoading ? null : _handleLogout,
+              icon: const Icon(Icons.logout_rounded, size: 17, color: AppColors.danger),
+              label: const Text(
+                'Keluar',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.danger,
+                ),
+              ),
             ),
           ),
         ],
@@ -323,13 +338,39 @@ class _GoogleRegistrationScreenState
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(maxWidth: 540),
               child: showStatusScreen
                   ? _buildStatusView(auth, req)
                   : _buildFormView(auth),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: !showStatusScreen
+          ? Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: const BoxDecoration(
+                color: AppColors.white,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: AppButton(
+                      label: 'Kirim Pengajuan ke Admin',
+                      icon: Icons.arrow_forward_rounded,
+                      isLoading: auth.isLoading,
+                      isFullWidth: true,
+                      onPressed: _handleSubmit,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
       ),
     );
   }
@@ -583,6 +624,28 @@ class _GoogleRegistrationScreenState
                     ],
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.successLight,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_circle_outline_rounded, size: 13, color: AppColors.success),
+                      SizedBox(width: 4),
+                      Text(
+                        'Terverifikasi',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -612,7 +675,7 @@ class _GoogleRegistrationScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Daftar Sebagai Apa? (UII)',
+                  'Daftar Sebagai Apa?',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -621,7 +684,7 @@ class _GoogleRegistrationScreenState
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Khusus mahasiswa & dosen aktif Universitas Islam Indonesia. Pengajuan diverifikasi Admin UII sebelum akun aktif.',
+                  'Khusus mahasiswa & dosen aktif. Pengajuan diverifikasi Admin sebelum akun aktif.',
                   style: TextStyle(fontSize: 12, color: AppColors.slate500),
                 ),
                 const SizedBox(height: 12),
@@ -663,7 +726,7 @@ class _GoogleRegistrationScreenState
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
-                  label: isStudent ? 'NIM (UII)' : 'NIDN / NIP (Dosen UII)',
+                  label: isStudent ? 'NIM' : 'NIDN / NIP Dosen',
                   hint: isStudent ? 'Contoh: 25523027' : 'Contoh: 0515088201',
                   controller: _idNumCtrl,
                   validator: (val) =>
@@ -674,23 +737,22 @@ class _GoogleRegistrationScreenState
                 const SizedBox(height: 14),
                 AppTextField(
                   label: 'Institusi / Universitas',
+                  hint: 'Masukkan nama universitas / kampus',
                   controller: _universityCtrl,
-                  readOnly: true,
                   prefixIcon: const Icon(
                     Icons.account_balance_rounded,
                     size: 18,
                     color: AppColors.primary,
                   ),
-                  suffixIcon: const Icon(
-                    Icons.lock_outline_rounded,
-                    size: 16,
-                    color: AppColors.slate400,
-                  ),
+                  validator: (val) =>
+                      val == null || val.trim().length < 3
+                          ? 'Nama universitas wajib diisi'
+                          : null,
                 ),
                 const SizedBox(height: 14),
                 if (isStudent) ...[
                   const Text(
-                    'Fakultas (UII)',
+                    'Fakultas',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -708,7 +770,7 @@ class _GoogleRegistrationScreenState
                       ),
                     ),
                     items: [
-                      ..._uiiFacultiesAndPrograms.keys.map(
+                      ..._campusFacultiesAndPrograms.keys.map(
                         (fac) => DropdownMenuItem(
                           value: fac,
                           child: Text(
@@ -733,7 +795,7 @@ class _GoogleRegistrationScreenState
                         if (val == '__OTHER__') {
                           _selectedStudyProgram = '__OTHER__';
                         } else {
-                          final progs = _uiiFacultiesAndPrograms[val] ?? [];
+                          final progs = _campusFacultiesAndPrograms[val] ?? [];
                           _selectedStudyProgram =
                               progs.isNotEmpty ? progs.first : '__OTHER__';
                         }
@@ -744,7 +806,7 @@ class _GoogleRegistrationScreenState
                     const SizedBox(height: 10),
                     AppTextField(
                       label: 'Nama Fakultas',
-                      hint: 'Masukkan nama fakultas di UII',
+                      hint: 'Masukkan nama fakultas Anda',
                       controller: _facultyCtrl,
                       validator: (val) =>
                           val == null || val.trim().isEmpty
@@ -754,7 +816,7 @@ class _GoogleRegistrationScreenState
                   ],
                   const SizedBox(height: 14),
                   const Text(
-                    'Program Studi (UII)',
+                    'Program Studi',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -773,7 +835,7 @@ class _GoogleRegistrationScreenState
                       ),
                     ),
                     items: [
-                      ...(_uiiFacultiesAndPrograms[_selectedFaculty] ?? [])
+                      ...(_campusFacultiesAndPrograms[_selectedFaculty] ?? [])
                           .map(
                         (prog) => DropdownMenuItem(
                           value: prog,
@@ -801,7 +863,7 @@ class _GoogleRegistrationScreenState
                     const SizedBox(height: 10),
                     AppTextField(
                       label: 'Nama Program Studi',
-                      hint: 'Masukkan program studi di UII',
+                      hint: 'Masukkan program studi Anda',
                       controller: _studyProgramCtrl,
                       validator: (val) =>
                           val == null || val.trim().isEmpty
@@ -847,7 +909,7 @@ class _GoogleRegistrationScreenState
                   ),
                 ] else ...[
                   const Text(
-                    'Departemen / Program Studi (UII)',
+                    'Departemen / Program Studi',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -865,7 +927,7 @@ class _GoogleRegistrationScreenState
                       ),
                     ),
                     items: [
-                      ..._allUiiDepartments.map(
+                      ..._allDepartments.map(
                         (dept) => DropdownMenuItem(
                           value: dept,
                           child: Text(
@@ -911,8 +973,8 @@ class _GoogleRegistrationScreenState
                 const SizedBox(height: 18),
                 Text(
                   isStudent
-                      ? 'Foto KTM UII (Kartu Tanda Mahasiswa)'
-                      : 'Foto Kartu Dosen UII / Surat Tugas Mengajar',
+                      ? 'Foto KTM (Kartu Tanda Mahasiswa)'
+                      : 'Foto Kartu Dosen / Surat Tugas Mengajar',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -922,8 +984,8 @@ class _GoogleRegistrationScreenState
                 const SizedBox(height: 6),
                 Text(
                   isStudent
-                      ? 'Pastikan Nama, NIM, dan identitas Universitas Islam Indonesia pada KTM terlihat jelas (maks. 5 MB).'
-                      : 'Pastikan Nama, NIDN/NIP, dan identitas Dosen Universitas Islam Indonesia terlihat jelas (maks. 5 MB).',
+                      ? 'Pastikan Nama, NIM, dan identitas kampus pada KTM terlihat jelas (maks. 5 MB).'
+                      : 'Pastikan Nama, NIDN/NIP, dan identitas Dosen terlihat jelas (maks. 5 MB).',
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.slate500,
@@ -1014,14 +1076,6 @@ class _GoogleRegistrationScreenState
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 18),
-          AppButton(
-            label: 'Kirim Pengajuan ke Admin',
-            icon: Icons.send_rounded,
-            isLoading: auth.isLoading,
-            isFullWidth: true,
-            onPressed: _handleSubmit,
           ),
           if (_isEditingRejected) ...[
             const SizedBox(height: 10),

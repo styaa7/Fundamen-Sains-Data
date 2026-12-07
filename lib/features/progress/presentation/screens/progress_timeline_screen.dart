@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/models/thesis_progress_model.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/services/ml_api_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -134,7 +138,6 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
       final service = ref.read(supabaseServiceProvider);
       final mlApi = ref.read(mlApiServiceProvider);
 
-      // 1. Ambil data riwayat konsultasi & pengajuan topik mahasiswa (untuk revisi & turnaround riil)
       List<Consultation> consults = [];
       List<TopicSubmission> topics = [];
       try {
@@ -146,78 +149,18 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
         topics = fetched[1] as List<TopicSubmission>;
       } catch (_) {}
 
-      final completedConsults = consults
-          .where((c) => c.status == ConsultationStatus.completed)
-          .length;
-      final totalConsults = completedConsults > 0 ? completedConsults : consults.length;
-
-      final revisionCount = topics.fold<int>(0, (sum, t) => sum + t.revisionCount);
-
-      final reviewDurations = topics
-          .where((t) => t.reviewedAt != null)
-          .map((t) =>
-              t.reviewedAt!.difference(t.createdAt).inHours / 24.0)
-          .where((d) => d >= 0)
-          .toList();
-      final avgTurnaroundDays = reviewDurations.isNotEmpty
-          ? (reviewDurations.reduce((a, b) => a + b) / reviewDurations.length)
-              .clamp(0.5, 21.0)
-          : 3.0;
-
-      // 2. Hitung durasi berjalan sejak awal skripsi
-      DateTime? startDate = thesis.createdAt;
-      if (startDate == null && thesis.stages.isNotEmpty) {
-        final sortedStages = List<ThesisProgressStage>.from(thesis.stages)
-          ..sort((a, b) => a.stageOrder.compareTo(b.stageOrder));
-        startDate = sortedStages.first.startDate ?? sortedStages.first.completedDate;
-      }
-      startDate ??= DateTime.now();
-
-      final rawDays = DateTime.now().difference(startDate).inDays.clamp(0, 3650);
-      final daysForModel = rawDays < 7 ? 7 : rawDays;
-
-      // 3. Hitung fitur turunan terkalibrasi rata-rata skripsi 4-6 bulan (~150 hari / 8 tahap)
-      final currentStage = thesis.currentStageOrder.clamp(1, 8);
-      final completedStages = (currentStage - 1).clamp(0, 7);
-      const priorDaysPerStage = 20.0; // Baseline 4-6 bulan (~150-160 hari)
-      final avgDaysPerStage =
-          (rawDays + 4.0 * priorDaysPerStage) / (completedStages + 3.0);
-
-      final consultationFrequency = (rawDays < 14 && totalConsults == 0)
-          ? 1.5
-          : (totalConsults / (daysForModel / 30.0)).clamp(0.0, 10.0);
-
-      // Standar target 5 bulan = 150 hari untuk 8 tahap (~18.75 hari/tahap)
-      final expectedStage = ((rawDays / 18.75).floor() + 1).clamp(1, 8);
-      final stageCompletionRate = (currentStage / expectedStage).clamp(0.25, 1.5);
-
-      // 4. Panggil Linear Regression & Logistic Regression secara paralel
-      final results = await Future.wait([
-        mlApi.predictCompletionTime(
-          currentStageOrder: currentStage,
-          overallProgressPercentage: thesis.overallProgressPercentage,
-          daysSinceStart: daysForModel,
-          totalConsultations: totalConsults,
-          totalRevisions: revisionCount,
-          avgDaysPerStage: double.parse(avgDaysPerStage.toStringAsFixed(1)),
-        ),
-        mlApi.predictOntimeRisk(
-          currentStageOrder: currentStage,
-          overallProgressPercentage: thesis.overallProgressPercentage,
-          daysSinceStart: daysForModel,
-          consultationFrequency: double.parse(consultationFrequency.toStringAsFixed(1)),
-          revisionCount: revisionCount,
-          stageCompletionRate: double.parse(stageCompletionRate.toStringAsFixed(2)),
-          avgLecturerTurnaroundDays: double.parse(avgTurnaroundDays.toStringAsFixed(1)),
-        ),
-      ]);
+      final summary = await mlApi.computeAndPredictThesisProgress(
+        thesis: thesis,
+        consults: consults,
+        topics: topics,
+      );
 
       if (mounted) {
         setState(() {
-          _completionPrediction = results[0] as CompletionTimePrediction;
-          _ontimePrediction = results[1] as OntimeRiskPrediction;
-          _totalConsultations = totalConsults;
-          _daysSinceStart = rawDays;
+          _completionPrediction = summary.completionPrediction;
+          _ontimePrediction = summary.ontimePrediction;
+          _totalConsultations = summary.totalConsultations;
+          _daysSinceStart = summary.daysSinceStart;
           _isLoadingMl = false;
         });
       }
@@ -233,16 +176,17 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isEmbeddedDetail = widget.studentId != null;
+    final isDesktop = BentoResponsive.isDesktop(context);
+
     if (_isLoading) {
-      return Scaffold(
-        backgroundColor: AppColors.slate50,
-        appBar: AppBar(
-          title: const Text('Monitoring Progress Skripsi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        ),
-        body: const Padding(
-          padding: EdgeInsets.all(16.0),
-          child: LoadingShimmer(),
-        ),
+      return BentoShell(
+        activeRoute: isEmbeddedDetail ? '/lecturer/students' : '/student/progress',
+        title: 'Roadmap 8 Tahap Skripsi',
+        subtitle: 'Pantau milestone akademik Anda dari pengajuan topik hingga sidang akhir',
+        showBottomNav: !isEmbeddedDetail,
+        showBackOnMobile: isEmbeddedDetail,
+        child: const LoadingShimmer(),
       );
     }
 
@@ -282,271 +226,323 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
 
     final completedCount = stagesList.where((s) => s['status'] == 'COMPLETED').length;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Monitoring Progress Skripsi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadProgress,
-        color: AppColors.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
+    final heroCard = AppCard(
+      backgroundColor: AppColors.white,
+      padding: const EdgeInsets.all(20),
+      borderRadius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Notice Banner
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 20),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Persetujuan Dosen: Tahap baru roadmap hanya akan dibuka setelah tahapan berjalan disetujui secara resmi oleh Dosen Pembimbing.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF1E40AF), height: 1.3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Gauge Card
-              AppCard(
-                backgroundColor: AppColors.white,
-                padding: const EdgeInsets.all(18),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _thesis?.title ??
-                                (_latestTopic?.title ?? 'Belum Ada Skripsi Aktif'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.slate900,
-                              height: 1.35,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          '${overallPct.toStringAsFixed(1)}%',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: (overallPct / 100.0).clamp(0.0, 1.0),
-                        minHeight: 9,
-                        backgroundColor: AppColors.slate100,
-                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    const Text(
+                      'TOPIK SKRIPSI AKTIF',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '$completedCount dari 8 Tahap Selesai',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.slate500,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 12,
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          color: AppColors.slate200,
-                        ),
-                        Text(
-                          _thesis == null
-                              ? 'Belum Dimulai: Tahap 1'
-                              : (overallPct >= 100.0
-                                  ? 'Skripsi Selesai'
-                                  : 'Sedang Berjalan: Tahap $currentStage'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // === CARD PREDIKSI ML (LINEAR & LOGISTIC REGRESSION) ===
-              _buildMlPredictionsCard(),
-
-              const SizedBox(height: 22),
-
-              // Section Header: Roadmap 8 Tahap
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
+                    const SizedBox(height: 6),
                     Text(
-                      'Roadmap 8 Tahap',
-                      style: TextStyle(
-                        fontSize: 15,
+                      _thesis?.title ??
+                          (_latestTopic?.title ?? 'Belum Ada Skripsi Aktif'),
+                      style: AppTheme.displayFont(
+                        fontSize: isDesktop ? 19 : 15,
                         fontWeight: FontWeight.w700,
                         color: AppColors.slate900,
+                        height: 1.3,
                       ),
-                    ),
-                    Text(
-                      '8 Tahapan',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.slate500,
-                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-
-              // Timeline List
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: stagesList.length,
-                itemBuilder: (context, index) {
-                  final stage = stagesList[index];
-                  final isLast = index == stagesList.length - 1;
-                  final status = stage['status'] as String;
-                  final notes = (stage['notes'] as String?)?.trim();
-                  final isCompleted = status == 'COMPLETED';
-                  final isInProgress = status == 'IN_PROGRESS';
-
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Timeline Line & Node
-                        SizedBox(
-                          width: 28,
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 10),
-                              _buildTimelineNode(status),
-                              if (!isLast)
-                                Expanded(
-                                  child: Container(
-                                    width: 2,
-                                    margin: const EdgeInsets.symmetric(vertical: 4),
-                                    color: isCompleted
-                                        ? AppColors.success.withValues(alpha: 0.45)
-                                        : AppColors.slate200,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-
-                        // Content Card
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
-                            child: AppCard(
-                              onTap: () {
-                                final msg = isCompleted
-                                    ? 'Tahap ini telah disetujui Dosen Pembimbing.'
-                                    : (isInProgress
-                                        ? 'Tahap ini sedang berjalan. Tunggu persetujuan Dosen untuk beralih ke tahap berikutnya.'
-                                        : 'Tahap ini terkunci hingga tahap sebelumnya disetujui.');
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: AppColors.primary,
-                                    content: Text(
-                                      '$msg ${notes != null && notes.isNotEmpty ? "\nCatatan: $notes" : ""}',
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              },
-                              border: isInProgress
-                                  ? Border.all(
-                                      color: AppColors.primary.withValues(alpha: 0.55),
-                                      width: 1.5,
-                                    )
-                                  : null,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${stage['order']}. ${stage['name']}',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: isInProgress ? FontWeight.w700 : FontWeight.w600,
-                                            color: status == 'NOT_STARTED'
-                                                ? AppColors.slate500
-                                                : AppColors.slate900,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      StatusBadge.fromStatus(status),
-                                    ],
-                                  ),
-                                  if (isInProgress) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      (notes != null && notes.isNotEmpty)
-                                          ? notes
-                                          : 'Menunggu persetujuan Dosen Pembimbing untuk lanjut ke tahap berikutnya.',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.slate600,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  BentoCountUpText(
+                    value: overallPct,
+                    decimals: 1,
+                    suffix: '%',
+                    style: AppTheme.displayFont(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
                     ),
-                  );
-                },
+                  ),
+                  Text(
+                    '$completedCount/8 Tahap',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          BentoProgressBar(
+            value: overallPct / 100.0,
+            height: 8,
+            color: AppColors.primary,
+            backgroundColor: AppColors.slate100,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$completedCount dari 8 Tahap Selesai',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.slate500,
+                  ),
+                ),
+              ),
+              BentoPillBadge(
+                label: _thesis == null
+                    ? 'Belum Dimulai: Tahap 1'
+                    : (overallPct >= 100.0
+                        ? 'Skripsi Selesai'
+                        : 'Sedang Berjalan: Tahap $currentStage'),
+                color: AppColors.primary,
+                backgroundColor: AppColors.primaryLight,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final noticeBanner = Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Persetujuan Dosen: Tahap baru roadmap hanya akan dibuka setelah tahapan berjalan disetujui secara resmi oleh Dosen Pembimbing.',
+              style: TextStyle(fontSize: 12, color: AppColors.primaryDark, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final timelineList = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Roadmap 8 Tahap',
+                style: AppTheme.displayFont(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.slate900,
+                ),
+              ),
+              const Text(
+                '8 Tahapan',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.slate500,
+                ),
               ),
             ],
           ),
         ),
+        ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: stagesList.length,
+          itemBuilder: (context, index) {
+            final stage = stagesList[index];
+            final isLast = index == stagesList.length - 1;
+            final status = stage['status'] as String;
+            final notes = (stage['notes'] as String?)?.trim();
+            final isCompleted = status == 'COMPLETED';
+            final isInProgress = status == 'IN_PROGRESS';
+
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 10),
+                        _buildTimelineNode(status),
+                        if (!isLast)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              color: isCompleted
+                                  ? AppColors.success.withValues(alpha: 0.45)
+                                  : AppColors.slate200,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                      child: AppCard(
+                        onTap: () {
+                          final msg = isCompleted
+                              ? 'Tahap ini telah disetujui Dosen Pembimbing.'
+                              : (isInProgress
+                                  ? 'Tahap ini sedang berjalan. Tunggu persetujuan Dosen untuk beralih ke tahap berikutnya.'
+                                  : 'Tahap ini terkunci hingga tahap sebelumnya disetujui.');
+                          AppSnackBar.info(
+                            context,
+                            '$msg${notes != null && notes.isNotEmpty ? "\nCatatan: $notes" : ""}',
+                          );
+                        },
+                        border: isInProgress
+                            ? Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.6),
+                                width: 1.5,
+                              )
+                            : null,
+                        backgroundColor: isInProgress
+                            ? AppColors.primaryLight.withValues(alpha: 0.45)
+                            : AppColors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${stage['order']}. ${stage['name']}',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: isInProgress ? FontWeight.w700 : FontWeight.w600,
+                                      color: status == 'NOT_STARTED'
+                                          ? AppColors.slate500
+                                          : AppColors.slate900,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                StatusBadge.fromStatus(status),
+                              ],
+                            ),
+                            if (isInProgress) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                (notes != null && notes.isNotEmpty)
+                                    ? notes
+                                    : 'Menunggu persetujuan Dosen Pembimbing untuk lanjut ke tahap berikutnya.',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.slate600,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+
+    return BentoShell(
+      activeRoute: isEmbeddedDetail ? '/lecturer/students' : '/student/progress',
+      title: 'Roadmap 8 Tahap Skripsi',
+      subtitle: 'Pantau milestone akademik Anda dari pengajuan topik hingga sidang akhir',
+      titleBadge: BentoPillBadge(
+        label: 'Progres: ${overallPct.toStringAsFixed(1)}% ($completedCount/8)',
+        color: AppColors.primary,
+        backgroundColor: AppColors.primaryLight,
       ),
+      showBottomNav: !isEmbeddedDetail,
+      showBackOnMobile: isEmbeddedDetail,
+      onRefresh: _loadProgress,
+      child: isDesktop
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                heroCard.animate().fadeIn(duration: 260.ms).slideY(begin: 0.03, end: 0),
+                const SizedBox(height: 20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: timelineList.animate().fadeIn(delay: 70.ms, duration: 280.ms),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          noticeBanner,
+                          const SizedBox(height: 16),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 240),
+                            child: _buildMlPredictionsCard(),
+                          ),
+                        ],
+                      ).animate().fadeIn(delay: 120.ms, duration: 280.ms),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                noticeBanner,
+                const SizedBox(height: 14),
+                heroCard.animate().fadeIn(duration: 260.ms),
+                const SizedBox(height: 14),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  child: _buildMlPredictionsCard(),
+                ),
+                const SizedBox(height: 20),
+                timelineList.animate().fadeIn(delay: 90.ms, duration: 280.ms),
+                const SizedBox(height: 16),
+              ],
+            ),
     );
   }
 

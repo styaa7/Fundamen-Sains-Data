@@ -18,7 +18,7 @@ void main() async {
   try {
     await Supabase.initialize(
       url: Env.supabaseUrl,
-      anonKey: Env.supabaseAnonKey,
+      publishableKey: Env.supabaseAnonKey,
     );
   } catch (e) {
     debugPrint('Supabase initialization warning (demo mode if config empty): $e');

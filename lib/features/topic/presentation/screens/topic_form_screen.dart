@@ -5,7 +5,9 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/services/ml_api_service.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class TopicFormScreen extends ConsumerStatefulWidget {
@@ -45,7 +47,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
   String? _selectedLecturerId;
   bool _isLoadingLecturers = true;
 
-  bool get _isEditing => (_editingTopic?.id.isNotEmpty ?? false) || (widget.topicId?.isNotEmpty ?? false);
+  bool get _isEditing =>
+      (_editingTopic?.id.isNotEmpty ?? false) ||
+      (widget.topicId?.isNotEmpty ?? false);
 
   @override
   void initState() {
@@ -94,7 +98,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       final auth = ref.read(authControllerProvider);
       final user = auth.userProfile;
       if (user != null && !_isEditing) {
-        final approved = await ref.read(supabaseServiceProvider).hasApprovedTopic(user.id);
+        final approved =
+            await ref.read(supabaseServiceProvider).hasApprovedTopic(user.id);
         if (mounted) setState(() => _hasApprovedTopic = approved);
       }
 
@@ -130,18 +135,25 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
 
   void _fillDummyTopicData() {
     setState(() {
-      _titleController.text = 'Implementasi Algoritma Support Vector Machine dan Naive Bayes untuk Klasifikasi Topik Skripsi Otomatis';
-      _backgroundController.text = 'Proses seleksi dan peninjauan usulan judul skripsi sering memakan waktu lama. Penerapan teknologi text mining dan machine learning dapat membantu mempercepat klasifikasi bidang dan pra-evaluasi kelayakan secara objektif.';
-      _descriptionController.text = 'Sistem berbasis web dan mobile yang mengklasifikasikan usulan topik skripsi mahasiswa ke dalam kategori bidang keahlian dan menguji tingkat kelayakan format.';
-      _problemController.text = '1. Bagaimana merancang model SVM dan Naive Bayes untuk klasifikasi teks berbahasa Indonesia?\n2. Seberapa tinggi akurasi dan presisi model dalam mengelompokkan kategori topik skripsi?';
-      _objectiveController.text = 'Mengembangkan modul klasifikasi topik skripsi otomatis berbasis machine learning dengan akurasi di atas 85% untuk membantu efisiensi dosen dan mahasiswa.';
-      _methodologyController.text = 'Pengumpulan dataset teks dari naskah usulan skripsi, preprocessing (tokenizing, stopword removal), pembobotan TF-IDF, training model SVM dan Multinomial Naive Bayes, serta evaluasi k-fold cross validation.';
+      _titleController.text =
+          'Implementasi Algoritma Support Vector Machine dan Naive Bayes untuk Klasifikasi Topik Skripsi Otomatis';
+      _backgroundController.text =
+          'Proses seleksi dan peninjauan usulan judul skripsi sering memakan waktu lama. Penerapan teknologi text mining dan machine learning dapat membantu mempercepat klasifikasi bidang dan pra-evaluasi kelayakan secara objektif.';
+      _descriptionController.text =
+          'Sistem berbasis web dan mobile yang mengklasifikasikan usulan topik skripsi mahasiswa ke dalam kategori bidang keahlian dan menguji tingkat kelayakan format.';
+      _problemController.text =
+          '1. Bagaimana merancang model SVM dan Naive Bayes untuk klasifikasi teks berbahasa Indonesia?\n2. Seberapa tinggi akurasi dan presisi model dalam mengelompokkan kategori topik skripsi?';
+      _objectiveController.text =
+          'Mengembangkan modul klasifikasi topik skripsi otomatis berbasis machine learning dengan akurasi di atas 85% untuk membantu efisiensi dosen dan mahasiswa.';
+      _methodologyController.text =
+          'Pengumpulan dataset teks dari naskah usulan skripsi, preprocessing (tokenizing, stopword removal), pembobotan TF-IDF, training model SVM dan Multinomial Naive Bayes, serta evaluasi k-fold cross validation.';
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         backgroundColor: AppColors.primary,
-        content: Text('✨ Contoh usulan topik fiktif berhasil dimuat! Silakan coba klik tombol AI di bawah.'),
+        content: Text(
+            '✨ Contoh usulan topik fiktif berhasil dimuat! Silakan coba klik tombol AI di bawah.'),
         duration: Duration(seconds: 3),
       ),
     );
@@ -159,7 +171,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: AppColors.warning,
-          content: Text('Ketik judul minimal 5 karakter terlebih dahulu untuk analisis AI.'),
+          content: Text(
+              'Ketik judul minimal 5 karakter terlebih dahulu untuk analisis AI.'),
         ),
       );
       return;
@@ -183,7 +196,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         ),
         mlApi.predictTopicCategory(
           title: title,
-          description: description.isNotEmpty ? description : (background.isNotEmpty ? background : title),
+          description: description.isNotEmpty
+              ? description
+              : (background.isNotEmpty ? background : title),
           methodology: methodology,
         ),
       ]);
@@ -198,7 +213,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: AppColors.success,
-            content: Text('✨ Analisis AI selesai! Hasil Naive Bayes & SVM telah siap.'),
+            content: Text(
+                '✨ Analisis AI selesai! Hasil Naive Bayes & SVM telah siap.'),
           ),
         );
       }
@@ -206,7 +222,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       if (mounted) {
         setState(() {
           _isAnalyzingAi = false;
-          _aiAnalysisError = 'Gagal terhubung ke ML API ($e). Pastikan server FastAPI di ml_api sedang aktif di localhost:8000.';
+          _aiAnalysisError =
+              'Gagal terhubung ke ML API ($e). Pastikan server FastAPI di ml_api sedang aktif di localhost:8000.';
         });
       }
     }
@@ -216,7 +233,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     final cleanName = lecturerName.toLowerCase();
     for (final lec in _lecturers) {
       final fullName = (lec['full_name'] as String? ?? '').toLowerCase();
-      final parts = fullName.split(RegExp(r'[\s,.]+')).where((p) => p.length > 3);
+      final parts =
+          fullName.split(RegExp(r'[\s,.]+')).where((p) => p.length > 3);
       bool isMatch = false;
       for (final p in parts) {
         if (cleanName.contains(p)) {
@@ -241,7 +259,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: AppColors.info,
-        content: Text('Rekomendasi SVM: $lecturerName. Silakan sesuaikan di dropdown calon dosen.'),
+        content: Text(
+            'Rekomendasi SVM: $lecturerName. Silakan sesuaikan di dropdown calon dosen.'),
       ),
     );
   }
@@ -258,27 +277,34 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
       final shouldProceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
               Icon(
-                isSpam ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded,
+                isSpam
+                    ? Icons.warning_amber_rounded
+                    : Icons.lightbulb_outline_rounded,
                 color: isSpam ? AppColors.danger : AppColors.warning,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isSpam ? 'Input Topik Belum Memadai' : 'Saran Perbaikan AI (Advisory)',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  isSpam
+                      ? 'Input Topik Belum Memadai'
+                      : 'Saran Perbaikan AI (Advisory)',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
           content: Text(
             '${isSpam ? 'Pemeriksaan awal mendeteksi input belum lengkap:' : 'Catatan pra-evaluasi AI (bukan penolakan resmi):'}\n\n'
-            '${_qualityPrediction!.feedback}\n\n'
+            '${_qualityPrediction!.localizedFeedback(forLecturer: false)}\n\n'
             'Anda tetap dapat mengirimkan usulan ini agar ditinjau langsung oleh dosen pembimbing, atau menyempurnakannya terlebih dahulu.',
-            style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.slate700),
+            style: const TextStyle(
+                fontSize: 13, height: 1.4, color: AppColors.slate700),
           ),
           actions: [
             TextButton(
@@ -315,7 +341,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
 
     setState(() => _isSubmitting = true);
     final user = ref.read(authControllerProvider).userProfile;
-    final currentUserId = user?.id ?? ref.read(supabaseServiceProvider).currentUser?.id ?? '';
+    final currentUserId =
+        user?.id ?? ref.read(supabaseServiceProvider).currentUser?.id ?? '';
     final topicId = _editingTopic?.id ?? widget.topicId ?? '';
 
     try {
@@ -342,8 +369,12 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             backgroundColor: AppColors.success,
             content: Text(
               targetStatus == TopicStatus.draft
-                  ? (topicId.isNotEmpty ? 'Perubahan draf berhasil disimpan' : 'Draft pengajuan topik berhasil disimpan')
-                  : (topicId.isNotEmpty ? 'Topik skripsi berhasil diajukan!' : 'Pengajuan topik skripsi berhasil dikirim!'),
+                  ? (topicId.isNotEmpty
+                      ? 'Perubahan draf berhasil disimpan'
+                      : 'Draft pengajuan topik berhasil disimpan')
+                  : (topicId.isNotEmpty
+                      ? 'Topik skripsi berhasil diajukan!'
+                      : 'Pengajuan topik skripsi berhasil dikirim!'),
             ),
           ),
         );
@@ -352,7 +383,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: AppColors.danger, content: Text('Gagal menyimpan: $e')),
+          SnackBar(
+              backgroundColor: AppColors.danger,
+              content: Text('Gagal menyimpan: $e')),
         );
       }
     } finally {
@@ -363,64 +396,71 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoadingInitial) {
-      return Scaffold(
-        backgroundColor: AppColors.white,
-        appBar: AppBar(
-          title: const Text('Memuat Draf...', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        ),
-        body: const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-      );
-    }
-
-    if (_hasApprovedTopic && !_isEditing) {
-      return Scaffold(
-        backgroundColor: AppColors.white,
-        appBar: AppBar(
-          title: const Text('Pengajuan Topik Baru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        ),
-        body: Center(
+      return const BentoShell(
+        activeRoute: '/student/topic',
+        title: 'Memuat Draf...',
+        showBottomNav: false,
+        showBackOnMobile: true,
+        desktopMaxWidth: 820,
+        child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.lock_person_outlined, size: 64, color: AppColors.warning),
-                const SizedBox(height: 16),
-                const Text(
-                  'Pengajuan Topik Dinonaktifkan',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Anda telah memiliki topik skripsi yang disetujui oleh dosen pembimbing. Untuk dapat mengajukan judul baru, silakan ajukan permohonan pergantian topik terlebih dahulu melalui dashboard.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: AppColors.slate600, height: 1.4),
-                ),
-                const SizedBox(height: 24),
-                AppButton(
-                  label: 'Kembali ke Dashboard',
-                  onPressed: () => context.pop(),
-                  type: ButtonType.primary,
-                ),
-              ],
-            ),
+            padding: EdgeInsets.all(32),
+            child: CircularProgressIndicator(color: AppColors.primary),
           ),
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      appBar: AppBar(
-        title: Text(
-          _isEditing ? 'Lanjutkan Pengajuan Topik' : 'Pengajuan Topik Skripsi',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    if (_hasApprovedTopic && !_isEditing) {
+      return BentoShell(
+        activeRoute: '/student/topic',
+        title: 'Pengajuan Topik Baru',
+        showBottomNav: false,
+        showBackOnMobile: true,
+        desktopMaxWidth: 720,
+        child: AppCard(
+          padding: const EdgeInsets.all(28.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.lock_person_outlined,
+                  size: 64, color: AppColors.warning),
+              const SizedBox(height: 16),
+              const Text(
+                'Pengajuan Topik Dinonaktifkan',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.slate900),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Anda telah memiliki topik skripsi yang disetujui oleh dosen pembimbing. Untuk dapat mengajukan judul baru, silakan ajukan permohonan pergantian topik terlebih dahulu melalui dashboard.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 13, color: AppColors.slate600, height: 1.4),
+              ),
+              const SizedBox(height: 24),
+              AppButton(
+                label: 'Kembali ke Dashboard',
+                onPressed: () => context.pop(),
+                type: ButtonType.primary,
+              ),
+            ],
+          ),
         ),
-      ),
-      body: SingleChildScrollView(
+      );
+    }
+
+    return BentoShell(
+      activeRoute: '/student/topic',
+      title: _isEditing ? 'Lanjutkan Pengajuan Topik' : 'Pengajuan Topik Skripsi',
+      subtitle: 'Lengkapi rancangan topik dan gunakan Asisten AI sebelum mengirim ke dosen',
+      showBottomNav: false,
+      showBackOnMobile: true,
+      desktopMaxWidth: 840,
+      child: AppCard(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: _formKey,
@@ -431,20 +471,24 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: AppColors.accentLight,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFC7D2FE)),
+                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.25)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.edit_note_rounded, color: AppColors.primary, size: 22),
+                      const Icon(Icons.edit_note_rounded,
+                          color: AppColors.primary, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _editingTopic?.status == TopicStatus.revision
                               ? 'Mode Revisi: Perbarui data pengajuan sesuai instruksi dosen pembimbing.'
                               : 'Mode Draf: Anda dapat melengkapi usulan topik ini lalu menekan tombol "Ajukan Sekarang".',
-                          style: const TextStyle(fontSize: 12, color: AppColors.slate700, height: 1.3),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.slate700,
+                              height: 1.3),
                         ),
                       ),
                     ],
@@ -458,22 +502,30 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 children: [
                   const Text(
                     'Calon Dosen Pembimbing',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.slate800),
                   ),
                   TextButton.icon(
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       visualDensity: VisualDensity.compact,
                     ),
                     onPressed: _fillDummyTopicData,
-                    icon: const Icon(Icons.flash_on_rounded, size: 14, color: AppColors.primary),
-                    label: const Text('Isi Contoh Cepat', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    icon: const Icon(Icons.flash_on_rounded,
+                        size: 14, color: AppColors.primary),
+                    label: const Text('Isi Contoh Cepat',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 decoration: BoxDecoration(
                   border: Border.all(color: AppColors.border),
                   borderRadius: BorderRadius.circular(12),
@@ -482,27 +534,34 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 child: _isLoadingLecturers
                     ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Text('Memuat daftar dosen...', style: TextStyle(fontSize: 13, color: AppColors.slate500)),
+                        child: Text('Memuat daftar dosen...',
+                            style: TextStyle(
+                                fontSize: 13, color: AppColors.slate500)),
                       )
                     : _lecturers.isEmpty
                         ? const Padding(
                             padding: EdgeInsets.symmetric(vertical: 12),
                             child: Text(
                               'Belum ada dosen pembimbing terdaftar.',
-                              style: TextStyle(fontSize: 13, color: AppColors.danger),
+                              style: TextStyle(
+                                  fontSize: 13, color: AppColors.danger),
                             ),
                           )
                         : DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
-                              value: _selectedLecturerId ?? (_lecturers.first['id'] as String),
+                              value: _selectedLecturerId ??
+                                  (_lecturers.first['id'] as String),
                               isExpanded: true,
-                              icon: const Icon(Icons.arrow_drop_down, color: AppColors.primary),
+                              icon: const Icon(Icons.arrow_drop_down,
+                                  color: AppColors.primary),
                               items: _lecturers.map((lec) {
                                 return DropdownMenuItem<String>(
                                   value: lec['id'] as String,
                                   child: Text(
                                     '${lec['full_name']} (${lec['identifier_number'] ?? 'Dosen'})',
-                                    style: const TextStyle(fontSize: 13, color: AppColors.slate800),
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        color: AppColors.slate800),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 );
@@ -521,7 +580,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 hint: 'Masukkan usulan judul skripsi (min. 15 karakter)',
                 controller: _titleController,
                 maxLines: 2,
-                validator: (val) => (val == null || val.length < 15) ? 'Judul minimal 15 karakter' : null,
+                validator: (val) => (val == null || val.length < 15)
+                    ? 'Judul minimal 15 karakter'
+                    : null,
               ),
               const SizedBox(height: 16),
               AppTextField(
@@ -529,7 +590,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 hint: 'Jelaskan konteks dan urgensi penelitian ini...',
                 controller: _backgroundController,
                 maxLines: 4,
-                validator: (val) => (val == null || val.length < 30) ? 'Latar belakang minimal 30 karakter' : null,
+                validator: (val) => (val == null || val.length < 30)
+                    ? 'Latar belakang minimal 30 karakter'
+                    : null,
               ),
               const SizedBox(height: 16),
               AppTextField(
@@ -537,7 +600,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 hint: 'Deskripsikan batasan dan ruang lingkup topik...',
                 controller: _descriptionController,
                 maxLines: 3,
-                validator: (val) => (val == null || val.isEmpty) ? 'Wajib diisi' : null,
+                validator: (val) =>
+                    (val == null || val.isEmpty) ? 'Wajib diisi' : null,
               ),
               const SizedBox(height: 16),
               AppTextField(
@@ -545,7 +609,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 hint: '1. Bagaimana merancang...\n2. Bagaimana efektivitas...',
                 controller: _problemController,
                 maxLines: 3,
-                validator: (val) => (val == null || val.isEmpty) ? 'Wajib diisi' : null,
+                validator: (val) =>
+                    (val == null || val.isEmpty) ? 'Wajib diisi' : null,
               ),
               const SizedBox(height: 16),
               AppTextField(
@@ -553,15 +618,18 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 hint: 'Tujuan yang ingin dicapai melalui skripsi ini...',
                 controller: _objectiveController,
                 maxLines: 3,
-                validator: (val) => (val == null || val.isEmpty) ? 'Wajib diisi' : null,
+                validator: (val) =>
+                    (val == null || val.isEmpty) ? 'Wajib diisi' : null,
               ),
               const SizedBox(height: 16),
               AppTextField(
                 label: 'Rencana Metodologi Penelitian',
-                hint: 'Jelaskan tahapan pengumpulan data, algoritma, atau metode analisis...',
+                hint:
+                    'Jelaskan tahapan pengumpulan data, algoritma, atau metode analisis...',
                 controller: _methodologyController,
                 maxLines: 3,
-                validator: (val) => (val == null || val.isEmpty) ? 'Wajib diisi' : null,
+                validator: (val) =>
+                    (val == null || val.isEmpty) ? 'Wajib diisi' : null,
               ),
               const SizedBox(height: 24),
 
@@ -583,7 +651,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: AppButton(
-                      label: _isEditing ? 'Ajukan Sekarang' : 'Submit Pengajuan',
+                      label:
+                          _isEditing ? 'Ajukan Sekarang' : 'Submit Pengajuan',
                       onPressed: () => _submitTopic(TopicStatus.submitted),
                       type: ButtonType.primary,
                       isFullWidth: true,
@@ -592,7 +661,7 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
             ],
           ),
         ),
@@ -605,7 +674,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
   // ===========================================================================
 
   Widget _buildAiAssistantSection() {
-    final hasResults = _qualityPrediction != null && _categoryPrediction != null;
+    final hasResults =
+        _qualityPrediction != null && _categoryPrediction != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -670,7 +740,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
           AppButton(
             label: _isAnalyzingAi
                 ? 'Menganalisis dengan AI...'
-                : (hasResults ? 'Analisis Ulang dengan AI' : 'Cek Kualitas & Kategori AI'),
+                : (hasResults
+                    ? 'Analisis Ulang dengan AI'
+                    : 'Cek Kualitas & Kategori AI'),
             icon: hasResults ? Icons.refresh_rounded : Icons.psychology_rounded,
             onPressed: _isAnalyzingAi ? null : _analyzeTopicWithAi,
             type: hasResults ? ButtonType.secondary : ButtonType.primary,
@@ -684,17 +756,20 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
               decoration: BoxDecoration(
                 color: AppColors.dangerLight,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+                border:
+                    Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 20),
+                  const Icon(Icons.error_outline_rounded,
+                      color: AppColors.danger, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _aiAnalysisError!,
-                      style: const TextStyle(fontSize: 12, color: AppColors.danger, height: 1.3),
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.danger, height: 1.3),
                     ),
                   ),
                 ],
@@ -771,7 +846,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
               const Expanded(
                 child: Text(
                   'Kategorisasi Bidang & Dosen',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.slate800),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.slate800),
                 ),
               ),
               Container(
@@ -782,7 +860,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 ),
                 child: Text(
                   '$confidencePercent% Match',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF4F46E5)),
                 ),
               ),
             ],
@@ -803,10 +884,15 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Bidang Penelitian Terdeteksi:', style: TextStyle(fontSize: 11, color: AppColors.slate500)),
+                      const Text('Bidang Penelitian Terdeteksi:',
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.slate500)),
                       Text(
                         cat.predictedCategory,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF5B21B6)),
+                        style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF5B21B6)),
                       ),
                     ],
                   ),
@@ -815,7 +901,11 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Top Bidang Relevan:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate600)),
+          const Text('Top Bidang Relevan:',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate600)),
           const SizedBox(height: 6),
           ...cat.top3Categories.map((item) {
             final name = item['category'] as String;
@@ -831,8 +921,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                       name,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: isPrimary ? FontWeight.w700 : FontWeight.w500,
-                        color: isPrimary ? AppColors.slate900 : AppColors.slate600,
+                        fontWeight:
+                            isPrimary ? FontWeight.w700 : FontWeight.w500,
+                        color:
+                            isPrimary ? AppColors.slate900 : AppColors.slate600,
                       ),
                     ),
                   ),
@@ -844,7 +936,9 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                         minHeight: 6,
                         backgroundColor: AppColors.slate100,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          isPrimary ? const Color(0xFF4F46E5) : const Color(0xFFA5B4FC),
+                          isPrimary
+                              ? const Color(0xFF4F46E5)
+                              : const Color(0xFFA5B4FC),
                         ),
                       ),
                     ),
@@ -857,8 +951,11 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                       textAlign: TextAlign.end,
                       style: TextStyle(
                         fontSize: 10,
-                        fontWeight: isPrimary ? FontWeight.w700 : FontWeight.w500,
-                        color: isPrimary ? const Color(0xFF4F46E5) : AppColors.slate500,
+                        fontWeight:
+                            isPrimary ? FontWeight.w700 : FontWeight.w500,
+                        color: isPrimary
+                            ? const Color(0xFF4F46E5)
+                            : AppColors.slate500,
                       ),
                     ),
                   ),
@@ -872,13 +969,17 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             const SizedBox(height: 8),
             const Text(
               'Rekomendasi Dosen Pembimbing (SVM):',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate700),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate700),
             ),
             const SizedBox(height: 6),
             ...cat.recommendedLecturers.map((lec) {
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: AppColors.slate50,
                   borderRadius: BorderRadius.circular(10),
@@ -886,12 +987,16 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.school_outlined, size: 16, color: AppColors.primary),
+                    const Icon(Icons.school_outlined,
+                        size: 16, color: AppColors.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         lec,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.slate800),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -900,20 +1005,26 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                       onTap: () => _selectRecommendedLecturer(lec),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: AppColors.primaryLight,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                          border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.25)),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.person_add_alt_1_rounded, size: 13, color: AppColors.primary),
+                            Icon(Icons.person_add_alt_1_rounded,
+                                size: 13, color: AppColors.primary),
                             SizedBox(width: 4),
                             Text(
                               'Terapkan',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary),
                             ),
                           ],
                         ),
@@ -997,7 +1108,10 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
               const Expanded(
                 child: Text(
                   'Pra-Evaluasi Kelayakan Topik',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.slate800),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.slate800),
                 ),
               ),
             ],
@@ -1018,10 +1132,15 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Prediksi Status Kelayakan:', style: TextStyle(fontSize: 11, color: AppColors.slate500)),
+                      const Text('Prediksi Status Kelayakan:',
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.slate500)),
                       Text(
                         statusLabel,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: statusColor),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: statusColor),
                       ),
                     ],
                   ),
@@ -1030,15 +1149,22 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Distribusi Probabilitas:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.slate600)),
+          const Text('Distribusi Probabilitas:',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate600)),
           const SizedBox(height: 8),
           Row(
             children: [
-              _buildProbabilityPill('Approved', pApproved, const Color(0xFF10B981)),
+              _buildProbabilityPill(
+                  'Approved', pApproved, const Color(0xFF10B981)),
               const SizedBox(width: 8),
-              _buildProbabilityPill('Revision', pRevision, const Color(0xFFF59E0B)),
+              _buildProbabilityPill(
+                  'Revision', pRevision, const Color(0xFFF59E0B)),
               const SizedBox(width: 8),
-              _buildProbabilityPill('Rejected', pRejected, const Color(0xFFEF4444)),
+              _buildProbabilityPill(
+                  'Rejected', pRejected, const Color(0xFFEF4444)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1052,12 +1178,14 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.tips_and_updates_outlined, size: 16, color: Color(0xFF0284C7)),
+                const Icon(Icons.tips_and_updates_outlined,
+                    size: 16, color: Color(0xFF0284C7)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    qual.feedback,
-                    style: const TextStyle(fontSize: 12, color: AppColors.slate700, height: 1.35),
+                    qual.localizedFeedback(forLecturer: false),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.slate700, height: 1.35),
                   ),
                 ),
               ],
@@ -1081,12 +1209,14 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
           children: [
             Text(
               '${value.toStringAsFixed(1)}%',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w800, color: color),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.w600, color: color),
             ),
           ],
         ),
@@ -1094,4 +1224,3 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
     );
   }
 }
-

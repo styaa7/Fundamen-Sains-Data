@@ -7,6 +7,8 @@ import '../../../../core/models/user_role.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -80,30 +82,26 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
             rejectionReason: reason,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.success,
-          content: Text('Status konsultasi diubah ke $status'),
-          action: status == 'CONFIRMED'
-              ? SnackBarAction(
-                  label: '+ Kalender',
-                  textColor: AppColors.white,
-                  onPressed: () {
-                    try {
-                      final item = _consultations.firstWhere((c) => c.id == id);
-                      CalendarSyncSheet.show(context, item);
-                    } catch (_) {}
-                  },
-                )
-              : null,
-        ),
+      AppSnackBar.success(
+        context,
+        'Status konsultasi diubah ke $status',
+        action: status == 'CONFIRMED'
+            ? SnackBarAction(
+                label: '+ Kalender',
+                textColor: AppColors.white,
+                onPressed: () {
+                  try {
+                    final item = _consultations.firstWhere((c) => c.id == id);
+                    CalendarSyncSheet.show(context, item);
+                  } catch (_) {}
+                },
+              )
+            : null,
       );
       _loadConsultations();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(backgroundColor: AppColors.danger, content: Text('Error: $e')),
-      );
+      AppSnackBar.error(context, 'Error: $e');
     }
   }
 
@@ -220,15 +218,11 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
               actionItems: actionItemsController.text.trim(),
             );
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(backgroundColor: AppColors.success, content: Text('Catatan bimbingan berhasil disimpan!')),
-        );
+        AppSnackBar.success(context, 'Catatan bimbingan berhasil disimpan!');
         _loadConsultations();
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: AppColors.danger, content: Text('Error: $e')),
-        );
+        AppSnackBar.error(context, 'Error: $e');
       }
     }
   }
@@ -247,23 +241,38 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
         c.status == ConsultationStatus.rejected ||
         c.status == ConsultationStatus.cancelled).toList();
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Jadwal Konsultasi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.slate500,
-          indicatorColor: AppColors.primary,
-          indicatorWeight: 3,
-          tabs: [
-            Tab(text: 'Aktif / Mendatang (${upcoming.length})'),
-            Tab(text: 'Riwayat Selesai (${history.length})'),
-          ],
-        ),
+    final isDesktop = BentoResponsive.isDesktop(context);
+
+    return BentoShell(
+      activeRoute: isLecturer ? '/lecturer/consultations' : '/student/consultation',
+      title: 'Jadwal Konsultasi',
+      subtitle: 'Kelola sesi bimbingan luring & daring serta sinkronisasi kalender (WIB)',
+      useScrollView: false,
+      actions: isStudent
+          ? [
+              ElevatedButton.icon(
+                onPressed: () async {
+                  await context.push('/student/consultation/book');
+                  _loadConsultations();
+                },
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Ajukan Konsultasi'),
+              ),
+            ]
+          : null,
+      mobileActions: const [],
+      bottom: TabBar(
+        controller: _tabController,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.slate500,
+        indicatorColor: AppColors.primary,
+        indicatorWeight: 3,
+        tabs: [
+          Tab(text: 'Aktif / Mendatang (${upcoming.length})'),
+          Tab(text: 'Riwayat Selesai (${history.length})'),
+        ],
       ),
-      floatingActionButton: isStudent
+      floatingActionButton: !isDesktop && isStudent
           ? FloatingActionButton.extended(
               onPressed: () async {
                 await context.push('/student/consultation/book');
@@ -272,10 +281,11 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
               backgroundColor: AppColors.primary,
               shape: const StadiumBorder(),
               icon: const Icon(Icons.add_rounded, color: AppColors.white),
-              label: const Text('Ajukan Konsultasi', style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
+              label: const Text('Ajukan Konsultasi',
+                  style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w600)),
             )
           : null,
-      body: _isLoading
+      child: _isLoading
           ? const Padding(
               padding: EdgeInsets.all(16.0),
               child: LoadingShimmer(),
@@ -311,17 +321,17 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
       );
     }
 
-    return ListView.separated(
+    final isDesktop = BentoResponsive.isDesktop(context);
+    return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      itemCount: list.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final item = list[index];
-        final dateStr = AppDateFormat.formatFull(item.scheduledStart);
-        final timeStr = '${AppDateFormat.formatTime(item.scheduledStart)} - ${AppDateFormat.formatTime(item.scheduledEnd)} WIB';
+      padding: EdgeInsets.all(isDesktop ? 24 : 16),
+      child: BentoResponsiveGrid(
+        equalRowHeight: false,
+        children: list.map((item) {
+          final dateStr = AppDateFormat.formatFull(item.scheduledStart);
+          final timeStr = '${AppDateFormat.formatTime(item.scheduledStart)} - ${AppDateFormat.formatTime(item.scheduledEnd)} WIB';
 
-        return AppCard(
+          return AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -485,7 +495,8 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
             ],
           ),
         );
-      },
+        }).toList(),
+      ),
     );
   }
 }

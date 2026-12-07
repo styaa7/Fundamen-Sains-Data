@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/double_back_exit_scope.dart';
+import '../../../../core/widgets/skripsiflow_logo.dart';
 import '../controllers/auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -74,55 +78,72 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final authState = ref.watch(authControllerProvider);
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
+    return DoubleBackExitScope(
+      child: Scaffold(
+        backgroundColor: AppColors.slate50,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 28.0),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Brand Icon
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(14),
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: AppCard(
+                padding: const EdgeInsets.all(24),
+                borderRadius: 20,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Brand Header Lockup
+                      Row(
+                        children: [
+                          const SkripsiFlowLogo(size: 46, borderRadius: 13),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'SkripsiFlow',
+                                  style: AppTheme.displayFont(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.slate900,
+                                  ),
+                                ),
+                                const Text(
+                                  'Portal Bimbingan Skripsi',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.slate500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Selamat Datang di SkripsiFlow',
+                        style: AppTheme.displayFont(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slate900,
+                          letterSpacing: -0.5,
                         ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          size: 32,
-                          color: AppColors.primary,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi mahasiswa & dosen.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.slate600,
+                          height: 1.45,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Selamat Datang di SkripsiFlow',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate900,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi mahasiswa & dosen Universitas Islam Indonesia.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.slate500,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
+                      const SizedBox(height: 24),
 
                     if (authState.errorMessage != null) ...[
                       Container(
@@ -257,10 +278,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: authState.isLoading ? null : _handleGoogleLogin,
-                      icon: const Icon(
-                        Icons.g_mobiledata_rounded,
-                        size: 26,
-                        color: AppColors.primary,
+                      icon: Image.asset(
+                        'assets/images/google_logo.png',
+                        width: 20,
+                        height: 20,
+                        filterQuality: FilterQuality.high,
                       ),
                       label: const Text(
                         'Masuk / Daftar dengan Google',
@@ -280,22 +302,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Center(
-                      child: Text(
-                        'Akses multi-role (Mahasiswa, Dosen, Admin) diverifikasi otomatis oleh sistem.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.slate400,
+                      const Center(
+                        child: Text(
+                          'Akses multi-role (Mahasiswa, Dosen, Admin) diverifikasi otomatis oleh sistem.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.slate400,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                        textAlign: TextAlign.center,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
+      ),
       ),
     );
   }

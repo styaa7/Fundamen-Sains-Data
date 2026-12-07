@@ -7,6 +7,7 @@ import '../../../../core/models/user_role.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../core/services/ml_api_service.dart';
@@ -198,13 +199,15 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
     final user = ref.watch(authControllerProvider).userProfile;
     final isLecturer = user?.role == UserRole.dosen;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Detail Pengajuan Topik',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: _isLoadingTopic
+    return BentoShell(
+      activeRoute: isLecturer ? '/lecturer/submissions' : '/student/topic',
+      title: 'Detail Pengajuan Topik',
+      subtitle: 'Tinjauan isi usulan topik, AI Topic Insights, dan keputusan pembimbing',
+      showBottomNav: false,
+      showBackOnMobile: true,
+      useScrollView: false,
+      desktopMaxWidth: 920,
+      child: _isLoadingTopic
           ? const Padding(
               padding: EdgeInsets.all(16.0),
               child: LoadingShimmer(),
@@ -353,7 +356,9 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                           const SizedBox(height: 16),
 
                           // AI Insights (Naive Bayes & SVM)
-                          _buildAiInsightCard(),
+                          _buildAiInsightCard(
+                            isReviewer: isLecturer || user?.role == UserRole.admin,
+                          ),
                           const SizedBox(height: 16),
 
                           // Lecturer Feedback Section if available
@@ -595,7 +600,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
     );
   }
 
-  Widget _buildAiInsightCard() {
+  Widget _buildAiInsightCard({required bool isReviewer}) {
     final hasResults =
         _qualityPrediction != null && _categoryPrediction != null;
 
@@ -617,21 +622,23 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                     color: AppColors.accent, size: 20),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'AI Topic Insights (Naive Bayes & SVM)',
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppColors.slate900),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Evaluasi kelayakan akademik dan kategorisasi otomatis',
-                      style: TextStyle(fontSize: 11, color: AppColors.slate500),
+                      isReviewer
+                          ? 'Asisten pra-evaluasi untuk membantu tinjauan akademik dosen pembimbing'
+                          : 'Pra-evaluasi mandiri untuk mematangkan usulan sebelum direview dosen',
+                      style: const TextStyle(fontSize: 11, color: AppColors.slate500),
                     ),
                   ],
                 ),
@@ -641,28 +648,31 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
           const SizedBox(height: 12),
           if (!hasResults && !_isAnalyzingAi)
             AppButton(
-              label: 'Jalankan Analisis AI',
+              label: isReviewer ? 'Jalankan Analisis Review AI' : 'Jalankan Analisis AI',
               icon: Icons.psychology_rounded,
               isFullWidth: true,
               onPressed: _runAiAnalysis,
               type: ButtonType.primary,
             ),
           if (_isAnalyzingAi)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
+                    const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: AppColors.primary)),
-                    SizedBox(width: 10),
-                    Text('Mengevaluasi dengan Naive Bayes & SVM...',
-                        style:
-                            TextStyle(fontSize: 12, color: AppColors.slate600)),
+                    const SizedBox(width: 10),
+                    Text(
+                      isReviewer
+                          ? 'Menyusun ringkasan evaluasi topik untuk dosen...'
+                          : 'Mengevaluasi kelayakan & kategori topik Anda...',
+                      style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+                    ),
                   ],
                 ),
               ),
@@ -679,16 +689,19 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
           ],
           if (hasResults) ...[
             const SizedBox(height: 4),
-            _buildQualitySubPanel(_qualityPrediction!),
+            _buildQualitySubPanel(_qualityPrediction!, isReviewer: isReviewer),
             const SizedBox(height: 10),
-            _buildCategorySubPanel(_categoryPrediction!),
+            _buildCategorySubPanel(_categoryPrediction!, isReviewer: isReviewer),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildQualitySubPanel(TopicQualityPrediction quality) {
+  Widget _buildQualitySubPanel(
+    TopicQualityPrediction quality, {
+    required bool isReviewer,
+  }) {
     final status = quality.predictedStatus.toUpperCase();
     final Color badgeBg = status == 'APPROVED'
         ? AppColors.successLight
@@ -747,7 +760,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                     Icon(badgeIcon, size: 13, color: badgeFg),
                     const SizedBox(width: 4),
                     Text(
-                      quality.predictedLabel,
+                      quality.localizedLabel(forLecturer: isReviewer),
                       style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -768,7 +781,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
               border: Border.all(color: AppColors.slate200),
             ),
             child: Text(
-              quality.feedback,
+              quality.localizedFeedback(forLecturer: isReviewer),
               style: const TextStyle(
                   fontSize: 12, color: AppColors.slate700, height: 1.4),
             ),
@@ -778,7 +791,10 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
     );
   }
 
-  Widget _buildCategorySubPanel(TopicCategoryPrediction category) {
+  Widget _buildCategorySubPanel(
+    TopicCategoryPrediction category, {
+    required bool isReviewer,
+  }) {
     final confidencePct = (category.confidence * 100).toStringAsFixed(1);
     final recommended = category.recommendedLecturers;
 
@@ -831,9 +847,13 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            recommended.isNotEmpty
-                ? 'Rekomendasi Dosen Pembimbing: ${recommended.join(", ")} ($confidencePct% Match)'
-                : 'Tingkat kecocokan kategori: $confidencePct%',
+            isReviewer
+                ? (recommended.isNotEmpty
+                    ? 'Bidang riset terdeteksi: ${category.predictedCategory} ($confidencePct% kecocokan). Kelompok kepakaran relevan: ${recommended.join(", ")}.'
+                    : 'Bidang riset terdeteksi: ${category.predictedCategory} ($confidencePct% kecocokan).')
+                : (recommended.isNotEmpty
+                    ? 'Rekomendasi Calon Dosen Pembimbing: ${recommended.join(", ")} ($confidencePct% Match)'
+                    : 'Tingkat kecocokan kategori topik Anda: $confidencePct%'),
             style: const TextStyle(
                 fontSize: 12, color: AppColors.slate600, height: 1.4),
           ),

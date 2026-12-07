@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/registration_request_model.dart';
 import '../../../../core/models/user_role.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -26,6 +28,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   String _selectedRequestStatus = 'PENDING'; // 'PENDING', 'ALL', 'APPROVED', 'REJECTED'
   List<Map<String, dynamic>> _users = [];
   List<RegistrationRequest> _requests = [];
+  String? _selectedRequestId;
   bool _isLoading = true;
   bool _isLoadingRequests = true;
   String? _requestsError;
@@ -95,6 +98,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
       if (mounted) {
         setState(() {
           _requests = list;
+          if (_requests.isEmpty) {
+            _selectedRequestId = null;
+          } else if (_selectedRequestId == null ||
+              !_requests.any((r) => r.id == _selectedRequestId)) {
+            _selectedRequestId = _requests.first.id;
+          }
           _isLoadingRequests = false;
         });
       }
@@ -108,103 +117,110 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
     }
   }
 
+  Widget _buildCardImageViewer(RegistrationRequest req, {double height = 240}) {
+    return SizedBox(
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          color: AppColors.slate100,
+          child: FutureBuilder<String>(
+            future: ref
+                .read(supabaseServiceProvider)
+                .createVerificationCardSignedUrl(req.cardImagePath),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                );
+              }
+              if (snapshot.hasError || !snapshot.hasData) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Gagal memuat foto kartu: ${snapshot.error ?? 'URL kosong'}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+              return InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: Image.network(
+                  snapshot.data!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, err, __) => Center(
+                    child: Text(
+                      'Gambar tidak dapat ditampilkan: $err',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showCardPreviewDialog(RegistrationRequest req) {
     final isStudent = req.requestedRole == UserRole.mahasiswa;
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isStudent
-                          ? 'Foto KTM — ${req.fullName}'
-                          : 'Kartu Dosen — ${req.fullName}',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.slate900,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isStudent
+                            ? 'Foto KTM — ${req.fullName}'
+                            : 'Kartu Dosen — ${req.fullName}',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slate900,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              Text(
-                '${isStudent ? 'NIM' : 'NIDN'}: ${req.identifierNumber} • ${req.universityName ?? '-'}',
-                style: const TextStyle(fontSize: 12, color: AppColors.slate500),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 320,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    color: AppColors.slate100,
-                    child: FutureBuilder<String>(
-                      future: ref
-                          .read(supabaseServiceProvider)
-                          .createVerificationCardSignedUrl(req.cardImagePath),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        if (snapshot.hasError || !snapshot.hasData) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                'Gagal memuat foto kartu: ${snapshot.error ?? 'URL kosong'}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.danger,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          );
-                        }
-                        return InteractiveViewer(
-                          minScale: 0.8,
-                          maxScale: 4.0,
-                          child: Image.network(
-                            snapshot.data!,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, err, __) => Center(
-                              child: Text(
-                                'Gambar tidak dapat ditampilkan: $err',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.danger,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
                     ),
-                  ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Cubit / scroll untuk memperbesar gambar kartu.',
-                style: TextStyle(fontSize: 11, color: AppColors.slate400),
-                textAlign: TextAlign.center,
-              ),
-            ],
+                Text(
+                  '${isStudent ? 'NIM' : 'NIDN'}: ${req.identifierNumber} • ${req.universityName ?? '-'}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.slate500),
+                ),
+                const SizedBox(height: 12),
+                _buildCardImageViewer(req, height: 320),
+                const SizedBox(height: 8),
+                const Text(
+                  'Cubit / scroll untuk memperbesar gambar kartu.',
+                  style: TextStyle(fontSize: 11, color: AppColors.slate400),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -513,27 +529,28 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
         .where((r) => r.status == RegistrationStatus.pending)
         .length;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Kelola Mahasiswa & Dosen', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.slate500,
-          indicatorColor: AppColors.primary,
-          labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-          tabs: [
-            const Tab(text: 'Pengguna Aktif'),
-            Tab(
-              text: pendingCount > 0
-                  ? 'Verifikasi Pendaftar ($pendingCount)'
-                  : 'Verifikasi Pendaftar',
-            ),
-          ],
-        ),
+    return BentoShell(
+      activeRoute: '/admin/users',
+      pendingBadgeCount: pendingCount,
+      title: 'Kelola Mahasiswa & Dosen',
+      subtitle: 'Manajemen pengguna aktif & verifikasi pendaftaran KTM/Kartu Dosen',
+      useScrollView: false,
+      bottom: TabBar(
+        controller: _tabController,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.slate500,
+        indicatorColor: AppColors.primary,
+        labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        tabs: [
+          const Tab(text: 'Pengguna Aktif'),
+          Tab(
+            text: pendingCount > 0
+                ? 'Verifikasi Pendaftar ($pendingCount)'
+                : 'Verifikasi Pendaftar',
+          ),
+        ],
       ),
-      body: TabBarView(
+      child: TabBarView(
         controller: _tabController,
         children: [
           _buildActiveUsersTab(),
@@ -616,111 +633,111 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
                               ),
                             ],
                           )
-                        : ListView.separated(
+                        : SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.all(16),
-                            itemCount: _users.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
-                            itemBuilder: (context, index) {
-                              final u = _users[index];
-                              final isStudent = u['role'] == 'mahasiswa';
-                              final fullName = u['full_name'] ?? 'Tanpa Nama';
-                              final idNum = u['identifier_number'] ?? '-';
-                              final email = u['email'] ?? '-';
+                            child: BentoResponsiveGrid(
+                              children: _users.map((u) {
+                                final isStudent = u['role'] == 'mahasiswa';
+                                final fullName = u['full_name'] ?? 'Tanpa Nama';
+                                final idNum = u['identifier_number'] ?? '-';
+                                final email = u['email'] ?? '-';
 
-                              return AppCard(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 22,
-                                      backgroundColor: isStudent ? AppColors.primaryLight : AppColors.accentLight,
-                                      child: Text(
-                                        fullName.isNotEmpty ? fullName[0].toUpperCase() : '?',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: isStudent ? AppColors.primary : AppColors.accent,
+                                return AppCard(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 22,
+                                        backgroundColor: isStudent ? AppColors.primaryLight : AppColors.accentLight,
+                                        child: Text(
+                                          fullName.isNotEmpty ? fullName[0].toUpperCase() : '?',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: isStudent ? AppColors.primary : AppColors.accent,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  fullName,
-                                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: isStudent ? AppColors.primaryLight : AppColors.accentLight,
-                                                  borderRadius: BorderRadius.circular(20),
-                                                ),
-                                                child: Text(
-                                                  isStudent ? 'Mahasiswa' : 'Dosen',
-                                                  style: TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: isStudent ? AppColors.primary : AppColors.accent,
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    fullName,
+                                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ),
-                                              ),
-                                            ],
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: isStudent ? AppColors.primaryLight : AppColors.accentLight,
+                                                    borderRadius: BorderRadius.circular(20),
+                                                  ),
+                                                  child: Text(
+                                                    isStudent ? 'Mahasiswa' : 'Dosen',
+                                                    style: TextStyle(
+                                                      fontSize: 10.5,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: isStudent ? AppColors.primary : AppColors.accent,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${isStudent ? 'NIM' : 'NIDN'}: $idNum • $email',
+                                              style: const TextStyle(fontSize: 11.5, color: AppColors.slate500, height: 1.35),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuButton<String>(
+                                        icon: const Icon(Icons.more_vert_rounded, size: 20, color: AppColors.slate400),
+                                        onSelected: (val) {
+                                          if (val == 'edit') {
+                                            _showEditUserDialog(u);
+                                          } else if (val == 'delete') {
+                                            _confirmDeleteUser(u);
+                                          }
+                                        },
+                                        itemBuilder: (ctx) => [
+                                          const PopupMenuItem(
+                                            value: 'edit',
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.edit_outlined, size: 16, color: AppColors.primary),
+                                                SizedBox(width: 8),
+                                                Text('Edit Data', style: TextStyle(fontSize: 12)),
+                                              ],
+                                            ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            '${isStudent ? 'NIM' : 'NIDN'}: $idNum • $email',
-                                            style: const TextStyle(fontSize: 11.5, color: AppColors.slate500, height: 1.35),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
+                                          const PopupMenuItem(
+                                            value: 'delete',
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.delete_outline, size: 16, color: AppColors.danger),
+                                                SizedBox(width: 8),
+                                                Text('Hapus Pengguna', style: TextStyle(fontSize: 12, color: AppColors.danger)),
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    PopupMenuButton<String>(
-                                      icon: const Icon(Icons.more_vert_rounded, size: 20, color: AppColors.slate400),
-                                      onSelected: (val) {
-                                        if (val == 'edit') {
-                                          _showEditUserDialog(u);
-                                        } else if (val == 'delete') {
-                                          _confirmDeleteUser(u);
-                                        }
-                                      },
-                                      itemBuilder: (ctx) => [
-                                        const PopupMenuItem(
-                                          value: 'edit',
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.edit_outlined, size: 16, color: AppColors.primary),
-                                              SizedBox(width: 8),
-                                              Text('Edit Data', style: TextStyle(fontSize: 12)),
-                                            ],
-                                          ),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'delete',
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.delete_outline, size: 16, color: AppColors.danger),
-                                              SizedBox(width: 8),
-                                              Text('Hapus Pengguna', style: TextStyle(fontSize: 12, color: AppColors.danger)),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
                   ),
           ),
@@ -781,16 +798,18 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
                                 ),
                               ],
                             )
-                          : ListView.separated(
-                              padding: const EdgeInsets.all(16),
-                              itemCount: _requests.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 12),
-                              itemBuilder: (context, index) =>
-                                  _buildRegistrationRequestCard(
-                                    _requests[index],
-                                  ),
-                            ),
+                          : BentoResponsive.isDesktop(context)
+                              ? _buildDesktopVerificationWorkspace()
+                              : ListView.separated(
+                                  padding: const EdgeInsets.all(16),
+                                  itemCount: _requests.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) =>
+                                      _buildRegistrationRequestCard(
+                                        _requests[index],
+                                      ),
+                                ),
                 ),
         ),
       ],
@@ -826,12 +845,199 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
     );
   }
 
-  Widget _buildRegistrationRequestCard(RegistrationRequest req) {
+  Widget _buildDesktopVerificationWorkspace() {
+    final selectedReq = _requests.firstWhere(
+      (r) => r.id == _selectedRequestId,
+      orElse: () => _requests.first,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 7,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: BentoResponsiveGrid(
+                equalRowHeight: false,
+                children: _requests.map((req) {
+                  return _buildRegistrationRequestCard(
+                    req,
+                    isSelected: req.id == selectedReq.id,
+                    onSelect: () => setState(() => _selectedRequestId = req.id),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            flex: 5,
+            child: SingleChildScrollView(
+              child: _buildInspectionPanel(selectedReq),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInspectionPanel(RegistrationRequest req) {
+    final isStudent = req.requestedRole == UserRole.mahasiswa;
+    final isPending = req.status == RegistrationStatus.pending;
+    final hasConflict =
+        req.identifierExistsInProfiles || req.emailExistsInProfiles;
+
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PANEL INSPEKSI',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isStudent
+                          ? 'Inspeksi Dokumen KTM'
+                          : 'Inspeksi Kartu Dosen',
+                      style: AppTheme.displayFont(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.slate900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${req.fullName} (${req.identifierNumber})',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.slate600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const BentoPillBadge(
+                label: 'Terpilih',
+                color: AppColors.primary,
+                backgroundColor: AppColors.primaryLight,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildCardImageViewer(req, height: 220),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _showCardPreviewDialog(req),
+              icon: const Icon(Icons.zoom_in_rounded, size: 16),
+              label: const Text('Perbesar Foto', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+          const Divider(height: 20),
+          const Text(
+            'CHECKLIST VERIFIKASI',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: AppColors.slate500,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildCheckBanner(
+            icon: Icons.badge_outlined,
+            color: AppColors.primary,
+            bgColor: AppColors.slate50,
+            text:
+                '${isStudent ? 'NIM' : 'NIDN'} pendaftar: ${req.identifierNumber}',
+          ),
+          const SizedBox(height: 6),
+          _buildCheckBanner(
+            icon: hasConflict
+                ? Icons.warning_amber_rounded
+                : Icons.check_circle_outline_rounded,
+            color: hasConflict ? AppColors.danger : AppColors.success,
+            bgColor: hasConflict ? AppColors.dangerLight : AppColors.successLight,
+            text: hasConflict
+                ? 'Konflik terdeteksi: NIM/NIDN atau email sudah terdaftar.'
+                : 'Belum terdaftar di sistem (NIM/NIDN & email bersih).',
+          ),
+          const SizedBox(height: 6),
+          _buildCheckBanner(
+            icon: Icons.mail_outline_rounded,
+            color: AppColors.slate700,
+            bgColor: AppColors.slate50,
+            text: 'Email Google: ${req.email}',
+          ),
+          if (isPending) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        hasConflict ? null : () => _confirmApproveRequest(req),
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 17),
+                    label: const Text('Setujui & Aktifkan'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showRejectRequestDialog(req),
+                    icon: const Icon(Icons.cancel_outlined, size: 17),
+                    label: const Text('Tolak'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRegistrationRequestCard(
+    RegistrationRequest req, {
+    bool isSelected = false,
+    VoidCallback? onSelect,
+  }) {
     final isStudent = req.requestedRole == UserRole.mahasiswa;
     final isPending = req.status == RegistrationStatus.pending;
     final isApproved = req.status == RegistrationStatus.approved;
 
     return AppCard(
+      onTap: onSelect,
+      border: isSelected
+          ? Border.all(color: AppColors.primary, width: 1.6)
+          : null,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

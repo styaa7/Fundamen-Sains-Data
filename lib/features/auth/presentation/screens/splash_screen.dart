@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/user_role.dart';
+import '../../../../core/widgets/skripsiflow_logo.dart';
 import '../controllers/auth_controller.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -64,26 +65,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       }
     });
 
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: AppColors.white,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.school_rounded,
-                size: 56,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
+            SkripsiFlowLogo(size: 88, borderRadius: 24),
+            SizedBox(height: 24),
+            Text(
               'SkripsiFlow',
               style: TextStyle(
                 fontSize: 26,
@@ -92,16 +82,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 6),
-            const Text(
+            SizedBox(height: 6),
+            Text(
               'SaaS Bimbingan Skripsi Terstruktur',
               style: TextStyle(
                 fontSize: 13,
                 color: AppColors.slate500,
               ),
             ),
-            const SizedBox(height: 36),
-            const SizedBox(
+            SizedBox(height: 36),
+            SizedBox(
               width: 24,
               height: 24,
               child: CircularProgressIndicator(

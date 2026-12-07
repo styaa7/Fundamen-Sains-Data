@@ -310,18 +310,23 @@ class _LecturerStudentDetailScreenState extends ConsumerState<LecturerStudentDet
           ],
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refreshThesisData,
-        color: AppColors.primary,
-        child: TabBarView(
-          controller: _tabController,
-          children: [
-            // TAB 1: ROADMAP & PROGRES SKRIPSI
-            _buildRoadmapTab(progress, currentStage, isCompletedAll),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: RefreshIndicator(
+            onRefresh: _refreshThesisData,
+            color: AppColors.primary,
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // TAB 1: ROADMAP & PROGRES SKRIPSI
+                _buildRoadmapTab(progress, currentStage, isCompletedAll),
 
-            // TAB 2: TOPIK SKRIPSI LENGKAP
-            _buildTopicDetailTab(),
-          ],
+                // TAB 2: TOPIK SKRIPSI LENGKAP
+                _buildTopicDetailTab(),
+              ],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: !isCompletedAll

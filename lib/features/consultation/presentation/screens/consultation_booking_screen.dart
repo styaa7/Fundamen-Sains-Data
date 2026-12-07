@@ -5,7 +5,9 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/consultation_model.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/calendar_sync_sheet.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -198,12 +200,14 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      appBar: AppBar(
-        title: const Text('Ajukan Jadwal Konsultasi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: SingleChildScrollView(
+    return BentoShell(
+      activeRoute: '/student/consultation',
+      title: 'Ajukan Jadwal Konsultasi',
+      subtitle: 'Pilih dosen pembimbing, tanggal, dan slot waktu WIB',
+      showBottomNav: false,
+      showBackOnMobile: true,
+      desktopMaxWidth: 740,
+      child: AppCard(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: _formKey,

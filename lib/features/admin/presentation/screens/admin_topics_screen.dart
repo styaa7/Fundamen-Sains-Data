@@ -5,6 +5,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/topic_model.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -81,12 +82,12 @@ class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
   Widget build(BuildContext context) {
     final filtered = _filteredTopics;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Rekapitulasi Pengajuan Topik', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: Column(
+    return BentoShell(
+      activeRoute: '/admin/topics',
+      title: 'Rekapitulasi Pengajuan Topik',
+      subtitle: 'Pantau seluruh usulan topik skripsi mahasiswa & dosen pembimbing',
+      useScrollView: false,
+      child: Column(
         children: [
           // Search & Filter Box
           Container(
@@ -163,81 +164,89 @@ class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
                               ),
                             ],
                           )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-
-                              return InkWell(
-                                onTap: () async {
-                                  await context.push('/student/topic/detail/${item.id}');
-                                  _loadTopics();
-                                },
-                                borderRadius: BorderRadius.circular(16),
-                                child: AppCard(
+                        : SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(20),
+                            child: BentoResponsiveGrid(
+                              children: filtered.map((item) {
+                                return AppCard(
+                                  onTap: () async {
+                                    await context.push('/student/topic/detail/${item.id}');
+                                    _loadTopics();
+                                  },
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          StatusBadge.fromStatus(item.status.name.toUpperCase()),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              StatusBadge.fromStatus(item.status.name.toUpperCase()),
+                                              Text(
+                                                AppDateFormat.formatMedium(item.createdAt),
+                                                style: const TextStyle(fontSize: 11, color: AppColors.slate400),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
                                           Text(
-                                            AppDateFormat.formatMedium(item.createdAt),
-                                            style: const TextStyle(fontSize: 11, color: AppColors.slate400),
+                                            item.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.school_outlined, size: 14, color: AppColors.primary),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  'Mahasiswa: ${item.studentName ?? 'Mahasiswa'}',
+                                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.badge_outlined, size: 14, color: AppColors.accent),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  'Pembimbing: ${item.lecturerName ?? 'Belum Ditentukan'}',
+                                                  style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        item.title,
-                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Row(
+                                      const Column(
                                         children: [
-                                          const Icon(Icons.school_outlined, size: 14, color: AppColors.primary),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              'Mahasiswa: ${item.studentName ?? 'Mahasiswa'}',
-                                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate800),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                          Divider(height: 20, color: AppColors.slate100),
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text('Buka Detail Evaluasi',
+                                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                                              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
+                                            ],
                                           ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.badge_outlined, size: 14, color: AppColors.accent),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              'Pembimbing: ${item.lecturerName ?? 'Belum Ditentukan'}',
-                                              style: const TextStyle(fontSize: 12, color: AppColors.slate600),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const Divider(height: 20, color: AppColors.slate100),
-                                      const Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text('Buka Detail Evaluasi',
-                                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                                          Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                                         ],
                                       ),
                                     ],
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              }).toList(),
+                            ),
                           ),
                   ),
           ),

@@ -5,6 +5,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -26,15 +27,19 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).userProfile;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Profil Pengguna', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
+    final activeHomeRoute = user?.role == UserRole.dosen
+        ? '/lecturer/dashboard'
+        : (user?.role == UserRole.admin ? '/admin/dashboard' : '/student/dashboard');
+
+    return BentoShell(
+      activeRoute: activeHomeRoute,
+      title: 'Profil Pengguna',
+      subtitle: 'Informasi identitas akademik & sesi akun',
+      showBottomNav: false,
+      showBackOnMobile: true,
+      desktopMaxWidth: 720,
+      child: Column(
+        children: [
             // Avatar & Name Card
             AppCard(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
@@ -176,7 +181,6 @@ class ProfileScreen extends ConsumerWidget {
               icon: Icons.logout_rounded,
             ),
           ],
-        ),
       ),
     );
   }

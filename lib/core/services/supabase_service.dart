@@ -61,7 +61,9 @@ class SupabaseService {
     if (localUser == null) return null;
 
     try {
-      final response = await client.auth.getUser();
+      final response = await client.auth
+          .getUser()
+          .timeout(const Duration(seconds: 6));
       return response.user;
     } on AuthException {
       await signOut();

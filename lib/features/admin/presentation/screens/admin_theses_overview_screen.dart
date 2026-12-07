@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -193,12 +194,12 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
   Widget build(BuildContext context) {
     final filtered = _filteredTheses;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text('Monitoring Laju Kelulusan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      ),
-      body: Column(
+    return BentoShell(
+      activeRoute: '/admin/theses',
+      title: 'Monitoring Laju Kelulusan',
+      subtitle: 'Ringkasan progres 8 tahap skripsi seluruh mahasiswa aktif',
+      useScrollView: false,
+      child: Column(
         children: [
           // KPI Metric Banner
           Container(
@@ -354,130 +355,106 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
                               ),
                             ],
                           )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final item = filtered[index];
-                              final progressPct = (item['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0;
-                              final stageOrder = item['current_stage_order'] as int? ?? 1;
-                              final stageName = _stageNames.length >= stageOrder ? _stageNames[stageOrder - 1] : 'Tahap $stageOrder';
-                              final studentName = item['student_profile']?['full_name'] ?? 'Mahasiswa';
-                              final nim = item['student_profile']?['identifier_number'] ?? '-';
-                              final lecturerName = item['lecturer_profile']?['full_name'] ?? 'Dosen Pembimbing';
+                        : SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(20),
+                            child: BentoResponsiveGrid(
+                              children: filtered.map((item) {
+                                final progressPct = (item['overall_progress_percentage'] as num?)?.toDouble() ?? 0.0;
+                                final stageOrder = item['current_stage_order'] as int? ?? 1;
+                                final stageName = _stageNames.length >= stageOrder ? _stageNames[stageOrder - 1] : 'Tahap $stageOrder';
+                                final studentName = item['student_profile']?['full_name'] ?? 'Mahasiswa';
+                                final nim = item['student_profile']?['identifier_number'] ?? '-';
+                                final lecturerName = item['lecturer_profile']?['full_name'] ?? 'Dosen Pembimbing';
 
-                              return InkWell(
-                                onTap: () => _showThesisMilestonesModal(item),
-                                borderRadius: BorderRadius.circular(16),
-                                child: AppCard(
+                                return AppCard(
+                                  onTap: () => _showThesisMilestonesModal(item),
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Expanded(
-                                            child: Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: progressPct >= 100 || stageOrder >= 7
-                                                      ? AppColors.successLight
-                                                      : AppColors.primaryLight,
-                                                  borderRadius: BorderRadius.circular(20),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      progressPct >= 100 || stageOrder >= 7
-                                                          ? Icons.check_circle_outline_rounded
-                                                          : Icons.flag_outlined,
-                                                      size: 13,
-                                                      color: progressPct >= 100 || stageOrder >= 7
-                                                          ? AppColors.success
-                                                          : AppColors.primary,
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Flexible(
-                                                      child: Text(
-                                                        'Tahap #$stageOrder: $stageName',
-                                                        style: TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: progressPct >= 100 || stageOrder >= 7
-                                                              ? AppColors.success
-                                                              : AppColors.primary,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                      ),
-                                                    ),
-                                                  ],
+                                          Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Align(
+                                                  alignment: Alignment.centerLeft,
+                                                  child: BentoPillBadge(
+                                                    label: 'Tahap #$stageOrder: $stageName',
+                                                    color: progressPct >= 100 || stageOrder >= 7
+                                                        ? AppColors.success
+                                                        : AppColors.primary,
+                                                    backgroundColor: progressPct >= 100 || stageOrder >= 7
+                                                        ? AppColors.successLight
+                                                        : AppColors.primaryLight,
+                                                    icon: progressPct >= 100 || stageOrder >= 7
+                                                        ? Icons.check_circle_outline_rounded
+                                                        : Icons.flag_outlined,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                '${progressPct.toStringAsFixed(0)}%',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: progressPct >= 100 || stageOrder >= 7
+                                                      ? AppColors.success
+                                                      : AppColors.slate900,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 8),
+                                          const SizedBox(height: 10),
                                           Text(
-                                            '${progressPct.toStringAsFixed(0)}%',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                              color: progressPct >= 100 || stageOrder >= 7
-                                                  ? AppColors.success
-                                                  : AppColors.slate900,
-                                            ),
+                                            item['title'] ?? 'Skripsi Tanpa Judul',
+                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            'Mahasiswa: $studentName ($nim)',
+                                            style: const TextStyle(fontSize: 12, color: AppColors.slate600),
+                                          ),
+                                          Text(
+                                            'Pembimbing: $lecturerName',
+                                            style: const TextStyle(fontSize: 12, color: AppColors.slate500),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        item['title'] ?? 'Skripsi Tanpa Judul',
-                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate900),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        'Mahasiswa: $studentName ($nim)',
-                                        style: const TextStyle(fontSize: 12, color: AppColors.slate600),
-                                      ),
-                                      Text(
-                                        'Pembimbing: $lecturerName',
-                                        style: const TextStyle(fontSize: 12, color: AppColors.slate500),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: LinearProgressIndicator(
-                                          value: progressPct / 100.0,
-                                          backgroundColor: AppColors.slate200,
-                                          valueColor: AlwaysStoppedAnimation<Color>(
-                                            progressPct >= 100 || stageOrder >= 7
+                                      Column(
+                                        children: [
+                                          const SizedBox(height: 12),
+                                          BentoProgressBar(
+                                            value: progressPct / 100.0,
+                                            height: 7,
+                                            color: progressPct >= 100 || stageOrder >= 7
                                                 ? AppColors.success
                                                 : AppColors.primary,
+                                            backgroundColor: AppColors.slate200,
                                           ),
-                                          minHeight: 6,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      const Row(
-                                        mainAxisAlignment: MainAxisAlignment.end,
-                                        children: [
-                                          Text('Lihat Roadmap 8 Tahap', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary)),
-                                          SizedBox(width: 4),
-                                          Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
+                                          const SizedBox(height: 10),
+                                          const Row(
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            children: [
+                                              Text('Lihat Roadmap 8 Tahap', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                                              SizedBox(width: 4),
+                                              Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ],
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              }).toList(),
+                            ),
                           ),
                   ),
           ),

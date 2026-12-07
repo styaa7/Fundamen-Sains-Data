@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -72,215 +75,176 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).userProfile;
+    final isDesktop = BentoResponsive.isDesktop(context);
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Panel Administrator', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text(user?.email ?? 'admin@kampus.ac.id', style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () async {
-                  await ref.read(authControllerProvider.notifier).logout();
-                  if (context.mounted) context.go('/login');
-                },
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Icon(Icons.logout_rounded, size: 18, color: AppColors.danger),
+    final kpis = [
+      BentoKpiCard(
+        label: 'Total Mahasiswa',
+        value: _isLoadingStats ? '...' : '${_stats['students']}',
+        caption: 'Mahasiswa terdaftar',
+        icon: Icons.school_outlined,
+        accentColor: AppColors.primary,
+        accentBackground: AppColors.primaryLight,
+        onTap: () => context.go('/admin/users'),
+      ),
+      BentoKpiCard(
+        label: 'Total Dosen',
+        value: _isLoadingStats ? '...' : '${_stats['lecturers']}',
+        caption: 'Dosen pembimbing',
+        icon: Icons.badge_outlined,
+        accentColor: AppColors.accent,
+        accentBackground: AppColors.accentLight,
+        onTap: () => context.go('/admin/users'),
+      ),
+      BentoKpiCard(
+        label: 'Topik Diajukan',
+        value: _isLoadingStats ? '...' : '${_stats['topics']}',
+        caption: 'Rekapitulasi topik',
+        icon: Icons.assignment_outlined,
+        accentColor: AppColors.warning,
+        accentBackground: AppColors.warningLight,
+        onTap: () => context.go('/admin/topics'),
+      ),
+      BentoKpiCard(
+        label: 'Sesi Konsultasi',
+        value: _isLoadingStats ? '...' : '${_stats['consultations']}',
+        caption: 'Total jadwal tercatat',
+        icon: Icons.event_available_outlined,
+        accentColor: AppColors.success,
+        accentBackground: AppColors.successLight,
+        onTap: () => context.go('/admin/theses'),
+      ),
+    ];
+
+    return BentoShell(
+      activeRoute: '/admin/dashboard',
+      title: 'Panel Administrator',
+      subtitle: user?.email ?? 'admin@skripsiflow.app',
+      titleBadge: const BentoPillBadge(
+        label: 'Admin Akademik',
+        color: AppColors.primary,
+        backgroundColor: AppColors.primaryLight,
+      ),
+      mobileActions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Center(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () async {
+                await ref.read(authControllerProvider.notifier).logout();
+                if (context.mounted) context.go('/login');
+              },
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
                 ),
+                child: const Icon(Icons.logout_rounded, size: 18, color: AppColors.danger),
               ),
             ),
           ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadStats,
-        color: AppColors.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Statistik Sistem Skripsi',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
-              ),
-              const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.75,
-                children: [
-                  _AdminStatCard(
-                    title: 'Total Mahasiswa',
-                    count: _isLoadingStats ? '...' : '${_stats['students']}',
-                    icon: Icons.school_outlined,
-                    color: AppColors.primary,
-                    onTap: () async {
-                      await context.push('/admin/users');
-                      _loadStats();
-                    },
-                  ),
-                  _AdminStatCard(
-                    title: 'Total Dosen',
-                    count: _isLoadingStats ? '...' : '${_stats['lecturers']}',
-                    icon: Icons.badge_outlined,
-                    color: AppColors.accent,
-                    onTap: () async {
-                      await context.push('/admin/users');
-                      _loadStats();
-                    },
-                  ),
-                  _AdminStatCard(
-                    title: 'Topik Diajukan',
-                    count: _isLoadingStats ? '...' : '${_stats['topics']}',
-                    icon: Icons.assignment_outlined,
-                    color: AppColors.warning,
-                    onTap: () async {
-                      await context.push('/admin/topics');
-                      _loadStats();
-                    },
-                  ),
-                  _AdminStatCard(
-                    title: 'Sesi Konsultasi',
-                    count: _isLoadingStats ? '...' : '${_stats['consultations']}',
-                    icon: Icons.event_available_outlined,
-                    color: AppColors.success,
-                    onTap: () async {
-                      await context.push('/admin/theses');
-                      _loadStats();
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Manajemen Master Data',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.slate900),
-              ),
-              const SizedBox(height: 12),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _AdminMenuRow(
-                      icon: Icons.people_alt_outlined,
-                      color: AppColors.primary,
-                      title: 'Kelola Data Mahasiswa & Dosen',
-                      subtitle: 'Lihat data akun, ubah profil, atau kelola pengguna',
-                      onTap: () async {
-                        await context.push('/admin/users');
-                        _loadStats();
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.slate100),
-                    _AdminMenuRow(
-                      icon: Icons.folder_copy_outlined,
-                      color: AppColors.warning,
-                      title: 'Rekapitulasi Pengajuan Topik',
-                      subtitle: 'Review seluruh usulan topik mahasiswa & calon pembimbing',
-                      onTap: () async {
-                        await context.push('/admin/topics');
-                        _loadStats();
-                      },
-                    ),
-                    const Divider(height: 1, color: AppColors.slate100),
-                    _AdminMenuRow(
-                      icon: Icons.analytics_outlined,
-                      color: AppColors.success,
-                      title: 'Monitoring Laju Kelulusan Skripsi',
-                      subtitle: 'Laporan progress mahasiswa & 8 tahapan skripsi',
-                      onTap: () async {
-                        await context.push('/admin/theses');
-                        _loadStats();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
-    );
-  }
-}
-
-class _AdminStatCard extends StatelessWidget {
-  final String title;
-  final String count;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  const _AdminStatCard({
-    required this.title,
-    required this.count,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      onTap: onTap,
+      ],
+      onRefresh: _loadStats,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: color),
-              ),
-              Text(
-                count,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.slate900,
-                ),
-              ),
-            ],
-          ),
           Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.slate600,
-              fontWeight: FontWeight.w500,
+            'Statistik Sistem Skripsi',
+            style: AppTheme.displayFont(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate900,
             ),
           ),
+          const SizedBox(height: 12),
+          if (isDesktop)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < kpis.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 16),
+                    Expanded(
+                      child: kpis[i]
+                          .animate()
+                          .fadeIn(delay: (i * 45).ms, duration: 240.ms)
+                          .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            Column(
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: kpis[0]),
+                      const SizedBox(width: 12),
+                      Expanded(child: kpis[1]),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: kpis[2]),
+                      const SizedBox(width: 12),
+                      Expanded(child: kpis[3]),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 24),
+          Text(
+            'Manajemen Master Data',
+            style: AppTheme.displayFont(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate900,
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _AdminMenuRow(
+                  icon: Icons.people_alt_outlined,
+                  color: AppColors.primary,
+                  title: 'Kelola Data Mahasiswa & Dosen',
+                  subtitle: 'Verifikasi pendaftaran KTM/Kartu Dosen, lihat data akun, atau kelola pengguna',
+                  onTap: () => context.go('/admin/users'),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+                _AdminMenuRow(
+                  icon: Icons.folder_copy_outlined,
+                  color: AppColors.warning,
+                  title: 'Rekapitulasi Pengajuan Topik',
+                  subtitle: 'Review seluruh usulan topik mahasiswa & calon pembimbing',
+                  onTap: () => context.go('/admin/topics'),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+                _AdminMenuRow(
+                  icon: Icons.analytics_outlined,
+                  color: AppColors.success,
+                  title: 'Monitoring Laju Kelulusan Skripsi',
+                  subtitle: 'Laporan progress mahasiswa & 8 tahapan skripsi',
+                  onTap: () => context.go('/admin/theses'),
+                ),
+              ],
+            ),
+          ).animate().fadeIn(delay: 140.ms, duration: 260.ms),
         ],
       ),
     );

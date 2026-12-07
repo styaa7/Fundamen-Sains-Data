@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/models/user_role.dart';
 import '../controllers/notification_controller.dart';
 
 class NotificationCenterScreen extends ConsumerStatefulWidget {
@@ -47,32 +50,37 @@ class _NotificationCenterScreenState
     final items = notifState.items;
     final hasUnread = notifState.unreadCount > 0;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Text(
-          'Pusat Notifikasi',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          TextButton(
-            onPressed: hasUnread
-                ? () => ref
-                    .read(notificationsControllerProvider.notifier)
-                    .markAllAsRead()
-                : null,
-            child: Text(
-              'Tandai Dibaca',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: hasUnread ? AppColors.primary : AppColors.slate400,
-              ),
+    final role = ref.watch(authControllerProvider).role;
+    final activeHomeRoute = role == UserRole.dosen
+        ? '/lecturer/dashboard'
+        : (role == UserRole.admin ? '/admin/dashboard' : '/student/dashboard');
+
+    return BentoShell(
+      activeRoute: activeHomeRoute,
+      title: 'Pusat Notifikasi',
+      subtitle: 'Pemberitahuan pengajuan topik, jadwal bimbingan, dan progres skripsi',
+      showBottomNav: false,
+      showBackOnMobile: true,
+      useScrollView: false,
+      desktopMaxWidth: 820,
+      actions: [
+        TextButton(
+          onPressed: hasUnread
+              ? () => ref
+                  .read(notificationsControllerProvider.notifier)
+                  .markAllAsRead()
+              : null,
+          child: Text(
+            'Tandai Dibaca',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: hasUnread ? AppColors.primary : AppColors.slate400,
             ),
           ),
-        ],
-      ),
-      body: notifState.isLoading && items.isEmpty
+        ),
+      ],
+      child: notifState.isLoading && items.isEmpty
           ? const Padding(
               padding: EdgeInsets.all(16),
               child: LoadingShimmer(),

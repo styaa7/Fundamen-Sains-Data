@@ -1,25 +1,124 @@
 {
-  "projectId": "7511494132501707749",
-  "projectName": "projects/7511494132501707749",
-  "title": "Design System Generator",
-  "projectType": "DESIGN_V2",
+  "projectId": "4893683194760922950",
+  "projectName": "projects/4893683194760922950",
+  "title": "SkripsiFlow UII — Modern Editorial Bento",
+  "projectType": "PROJECT_DESIGN",
+  "legacyCanvasProjectId": "7511494132501707749",
   "designSystem": {
-    "canvasAsset": "assets/canvas_node_node_4366389245789376037",
-    "displayName": "SkripsiFlow — Design System",
-    "v1SyncedAsset": "assets/4301432072148587750",
-    "batchUploadNodeId": "node_9229434727705522845",
+    "displayName": "SkripsiFlow UII — Modern Editorial Bento",
+    "v1SyncedAsset": "assets/888517155671298494",
     "localDesignMd": ".stitch/DESIGN.md"
   },
   "screens": [
     {
-      "id": "7a8c528e9685491cbd1c6ed80c2effad",
-      "name": "projects/7511494132501707749/screens/7a8c528e9685491cbd1c6ed80c2effad",
-      "title": "Monitoring Progress Skripsi",
+      "id": "d5a4dc35877e43929abca9ec03224e9a",
+      "name": "projects/4893683194760922950/screens/d5a4dc35877e43929abca9ec03224e9a",
+      "title": "Dashboard Mahasiswa — SkripsiFlow UII",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2196,
+      "htmlFile": "projects/4893683194760922950/files/8f293a69bdbc4408bdef260c217ecb46",
+      "screenshotFile": "projects/4893683194760922950/files/90fc6b49590c4ef5afaf6720cfcc8a30",
+      "localPreview": ".stitch/previews/student_dashboard_desktop.png"
+    },
+    {
+      "id": "8dc8cfe38d12439aa2833cc93b60e878",
+      "name": "projects/4893683194760922950/screens/8dc8cfe38d12439aa2833cc93b60e878",
+      "title": "Dashboard Mahasiswa — SkripsiFlow UII (Mobile)",
       "deviceType": "MOBILE",
       "width": 780,
-      "height": 2746,
-      "htmlFile": "projects/7511494132501707749/files/55e66f4b701f4cb18fcd7689b50c9cc6",
-      "screenshotFile": "projects/7511494132501707749/files/1f6f2d0017e94e39be72a74dd4a61da7"
+      "height": 2152,
+      "htmlFile": "projects/4893683194760922950/files/513a3af59873479b975fa2ac4c4d5e4f",
+      "screenshotFile": "projects/4893683194760922950/files/9d100a95b6db41e3b432291ad3211fbd",
+      "localPreview": ".stitch/previews/student_dashboard_mobile.png"
+    },
+    {
+      "id": "97c74fc8ccb24d83b7af637729786c6f",
+      "name": "projects/4893683194760922950/screens/97c74fc8ccb24d83b7af637729786c6f",
+      "title": "Daftar & Verifikasi Identitas — SkripsiFlow UII (Mobile)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2262,
+      "htmlFile": "projects/4893683194760922950/files/9f88ac777ed442aba1535f1df3104f96",
+      "screenshotFile": "projects/4893683194760922950/files/ce4c95d0b543491cb7bafe74dae30c3e",
+      "localPreview": ".stitch/previews/register_uii_mobile.png"
+    },
+    {
+      "id": "8592f0407db14d65ba128fa03019a30a",
+      "name": "projects/4893683194760922950/screens/8592f0407db14d65ba128fa03019a30a",
+      "title": "Admin Verifikasi & Pengguna — SkripsiFlow UII",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2048,
+      "htmlFile": "projects/4893683194760922950/files/7659a1daddbb4bf1bf65b485a1cf367e",
+      "screenshotFile": "projects/4893683194760922950/files/028bad9de7bb4b2dbd734552118fef0a",
+      "localPreview": ".stitch/previews/admin_verification_desktop.png"
+    },
+    {
+      "id": "aa3689b3601349eba5af7df0d46b227b",
+      "name": "projects/4893683194760922950/screens/aa3689b3601349eba5af7df0d46b227b",
+      "title": "Dashboard Dosen Pembimbing — SkripsiFlow UII",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2858,
+      "htmlFile": "projects/4893683194760922950/files/240339aa700d455da3784dba8d86ca84",
+      "screenshotFile": "projects/4893683194760922950/files/88952847f43745c4b962e2da42e00785",
+      "localPreview": ".stitch/previews/lecturer_dashboard_desktop.png"
+    },
+    {
+      "id": "07fdc35f4f2d46568e15db0c565009e9",
+      "name": "projects/4893683194760922950/screens/07fdc35f4f2d46568e15db0c565009e9",
+      "title": "Dashboard Dosen Pembimbing — SkripsiFlow UII (Mobile)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2300,
+      "htmlFile": "projects/4893683194760922950/files/483090cd5b344037ba37021d10634691",
+      "screenshotFile": "projects/4893683194760922950/files/647360c7fdcd4fb6b3c53e63d1129b77",
+      "localPreview": ".stitch/previews/lecturer_dashboard_mobile.png"
+    },
+    {
+      "id": "4e199bb891f94a4d8ba4b934c21672ea",
+      "name": "projects/4893683194760922950/screens/4e199bb891f94a4d8ba4b934c21672ea",
+      "title": "Roadmap 8 Tahap Skripsi — SkripsiFlow UII",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2982,
+      "htmlFile": "projects/4893683194760922950/files/5c0c72d5647949aa80174eee4568d0ef",
+      "screenshotFile": "projects/4893683194760922950/files/3ce662617dab49f0bb599f754e4073d7",
+      "localPreview": ".stitch/previews/roadmap_8_stages_desktop.png"
+    },
+    {
+      "id": "673b1466a93746d8ca8ef56d431619c",
+      "name": "projects/4893683194760922950/screens/673b1466a93746d8ca8ef56d431619c",
+      "title": "Roadmap 8 Tahap Skripsi — SkripsiFlow UII (Mobile)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1870,
+      "htmlFile": "projects/4893683194760922950/files/a119af5b3ac342c082319ab38f499afe",
+      "screenshotFile": "projects/4893683194760922950/files/b80cffbc0a9c4c27bc764c0fb4fa03b9",
+      "localPreview": ".stitch/previews/roadmap_8_stages_mobile.png"
+    },
+    {
+      "id": "e0f21f9a28ef45a5bb8335c773f49df3",
+      "name": "projects/4893683194760922950/screens/e0f21f9a28ef45a5bb8335c773f49df3",
+      "title": "AI Progress & ML Analytics Lab — SkripsiFlow UII",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2688,
+      "htmlFile": "projects/4893683194760922950/files/8377d80ff60c421a8979cbfdbf80f4ea",
+      "screenshotFile": "projects/4893683194760922950/files/d38f9f41a2d84ef893bc8d07fa1fcee0",
+      "localPreview": ".stitch/previews/ai_analytics_desktop.png"
+    },
+    {
+      "id": "071d17d5ca7247bcb87c1ad949dcd5a4",
+      "name": "projects/4893683194760922950/screens/071d17d5ca7247bcb87c1ad949dcd5a4",
+      "title": "AI Progress & ML Analytics — SkripsiFlow UII (Mobile)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2100,
+      "htmlFile": "projects/4893683194760922950/files/c8dd9e7b9d6345e69e5d2849d66b50de",
+      "screenshotFile": "projects/4893683194760922950/files/1cbd9029df9f43af81b773b6e806e12b",
+      "localPreview": ".stitch/previews/ai_analytics_mobile.png"
     }
   ]
 }

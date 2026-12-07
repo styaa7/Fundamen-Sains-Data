@@ -1,18 +1,432 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skripsiflow/app/theme/app_theme.dart';
+import 'package:skripsiflow/core/widgets/app_button.dart';
+import 'package:skripsiflow/core/widgets/bento_shell.dart';
+import 'package:skripsiflow/core/widgets/double_back_exit_scope.dart';
+import 'package:skripsiflow/core/widgets/skripsiflow_logo.dart';
+import 'package:skripsiflow/features/analytics/presentation/screens/analytics_dashboard_screen.dart';
 import 'package:skripsiflow/features/auth/presentation/screens/login_screen.dart';
+import 'package:skripsiflow/features/dashboard/presentation/screens/admin_dashboard_screen.dart';
+import 'package:skripsiflow/features/dashboard/presentation/screens/lecturer_dashboard_screen.dart';
+import 'package:skripsiflow/features/dashboard/presentation/screens/student_dashboard_screen.dart';
+import 'package:skripsiflow/features/progress/presentation/screens/progress_timeline_screen.dart';
 
 void main() {
   testWidgets('LoginScreen smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
         child: MaterialApp(
-          home: LoginScreen(),
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(),
         ),
       ),
     );
     expect(find.text('Selamat Datang di SkripsiFlow'), findsOneWidget);
     expect(find.text('Email Kampus'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('BentoShell renders Desktop Left Sidebar on wide screens',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const BentoShell(
+            activeRoute: '/student/dashboard',
+            title: 'Dashboard Mahasiswa',
+            child: Text('Konten Bento Desktop'),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('SkripsiFlow'), findsOneWidget);
+    expect(find.text('AI Analytics'), findsOneWidget);
+    expect(find.text('Konten Bento Desktop'), findsOneWidget);
+  });
+
+  testWidgets('BentoShell renders Mobile Bottom Nav on narrow screens',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const BentoShell(
+            activeRoute: '/student/dashboard',
+            title: 'Dashboard Mahasiswa',
+            child: Text('Konten Bento Mobile'),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('SkripsiFlow'), findsNothing);
+    expect(find.text('Roadmap'), findsOneWidget);
+    expect(find.text('Konsultasi'), findsOneWidget);
+    expect(find.text('Konten Bento Mobile'), findsOneWidget);
+  });
+
+  testWidgets('StudentDashboardScreen renders Desktop Bento Grid without layout errors',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const StudentDashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('ROADMAP SKRIPSI ANDA'), findsOneWidget);
+    expect(find.text('AI Progress Analytics'), findsOneWidget);
+    expect(find.text('Bimbingan Terdekat'), findsOneWidget);
+    expect(find.text('Akses Cepat'), findsOneWidget);
+  });
+
+  testWidgets('BentoProgressBar and BentoCountUpText animate to target value',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: Column(
+            children: [
+              BentoProgressBar(value: 0.375),
+              BentoCountUpText(value: 37.5, decimals: 1, suffix: '%'),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('37.5%'), findsOneWidget);
+  });
+
+  testWidgets('BentoResponsiveGrid uses 2 columns on Desktop and 1 on Mobile',
+      (WidgetTester tester) async {
+    Widget buildGrid() => MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: BentoResponsiveGrid(
+                children: [
+                  Text('Card A'),
+                  Text('Card B'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(buildGrid());
+    await tester.pump();
+    final desktopA = tester.getTopLeft(find.text('Card A'));
+    final desktopB = tester.getTopLeft(find.text('Card B'));
+    expect(desktopA.dy, desktopB.dy);
+    expect(desktopB.dx, greaterThan(desktopA.dx));
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpWidget(buildGrid());
+    await tester.pump();
+    final mobileA = tester.getTopLeft(find.text('Card A'));
+    final mobileB = tester.getTopLeft(find.text('Card B'));
+    expect(mobileB.dy, greaterThan(mobileA.dy));
+  });
+
+  testWidgets('LecturerDashboardScreen renders Desktop & Mobile without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const LecturerDashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('Persetujuan Roadmap Mahasiswa'), findsOneWidget);
+    expect(find.text('Konsultasi Bimbingan'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Persetujuan Roadmap Mahasiswa'), findsOneWidget);
+  });
+
+  testWidgets('AdminDashboardScreen renders Desktop & Mobile without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const AdminDashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('Statistik Sistem Skripsi'), findsOneWidget);
+    expect(find.text('Manajemen Master Data'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Statistik Sistem Skripsi'), findsOneWidget);
+  });
+
+  testWidgets('ProgressTimelineScreen renders Desktop Bento without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const ProgressTimelineScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('Roadmap 8 Tahap Skripsi'), findsOneWidget);
+    expect(find.text('TOPIK SKRIPSI AKTIF'), findsOneWidget);
+  });
+
+  testWidgets('AnalyticsDashboardScreen renders unified Desktop theme',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const AnalyticsDashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+
+    expect(find.text('AI Progress & ML Analytics'), findsOneWidget);
+    expect(find.text('Simulator Parameter Prediksi ML'), findsOneWidget);
+  });
+
+  testWidgets('DoubleBackExitScope requires 2 back presses within 2s to exit root',
+      (WidgetTester tester) async {
+    int systemPopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopCalls++;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // First back press: blocked, shows prompt SnackBar, does not exit
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(systemPopCalls, 0);
+    expect(
+      find.text('Tekan kembali sekali lagi untuk keluar aplikasi'),
+      findsOneWidget,
+    );
+
+    // Wait past 2s exit window -> resets armed state
+    await tester.pump(const Duration(seconds: 3));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(systemPopCalls, 0);
+    expect(
+      find.text('Tekan kembali sekali lagi untuk keluar aplikasi'),
+      findsOneWidget,
+    );
+
+    // Immediate second back press within 2s -> invokes SystemNavigator.pop
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(systemPopCalls, 1);
+  });
+
+  testWidgets('DoubleBackExitScope allows single back pop on pushed child route',
+      (WidgetTester tester) async {
+    int systemPopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopCalls++;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DoubleBackExitScope(
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DoubleBackExitScope(
+                        child: Scaffold(body: Text('Halaman Detail')),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Buka Detail'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka Detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman Detail'), findsOneWidget);
+
+    // Single back on pushed child pops back immediately without exiting
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman Detail'), findsNothing);
+    expect(find.text('Buka Detail'), findsOneWidget);
+    expect(systemPopCalls, 0);
+  });
+
+  testWidgets('SkripsiFlowLogo renders in solid and light variants and across screens',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: Row(
+            children: [
+              SkripsiFlowLogo(size: 48),
+              SkripsiFlowLogo(
+                size: 48,
+                variant: SkripsiFlowLogoVariant.light,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(SkripsiFlowLogo), findsNWidgets(2));
+
+    // Verified on LoginScreen
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    expect(find.byType(SkripsiFlowLogo), findsOneWidget);
+
+    // Verified on BentoShell Desktop & Mobile
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const BentoShell(
+            activeRoute: '/student/dashboard',
+            title: 'Beranda',
+            child: Text('Konten'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SkripsiFlowLogo), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    expect(find.byType(SkripsiFlowLogo), findsOneWidget);
+  });
+
+  testWidgets('AppButton shows visible Memproses indicator while loading',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: AppButton(
+            label: 'Masuk ke Aplikasi',
+            onPressed: null,
+            isLoading: true,
+            isFullWidth: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Memproses...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }

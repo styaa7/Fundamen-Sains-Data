@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../app/config/env.dart';
+import '../models/consultation_model.dart';
+import '../models/thesis_progress_model.dart';
+import '../models/topic_model.dart';
 
 final mlApiServiceProvider = Provider<MlApiService>((ref) {
   final service = MlApiService();
@@ -184,9 +187,101 @@ class MlApiService {
     }
   }
 
+  Future<ThesisMlSummary> computeAndPredictThesisProgress({
+    required Thesis thesis,
+    required List<Consultation> consults,
+    required List<TopicSubmission> topics,
+  }) async {
+    final completedConsults =
+        consults.where((c) => c.status == ConsultationStatus.completed).length;
+    final totalConsults =
+        completedConsults > 0 ? completedConsults : consults.length;
+
+    final revisionCount = topics.fold<int>(0, (sum, t) => sum + t.revisionCount);
+
+    final reviewDurations = topics
+        .where((t) => t.reviewedAt != null)
+        .map((t) => t.reviewedAt!.difference(t.createdAt).inHours / 24.0)
+        .where((d) => d >= 0)
+        .toList();
+    final avgTurnaroundDays = reviewDurations.isNotEmpty
+        ? (reviewDurations.reduce((a, b) => a + b) / reviewDurations.length)
+            .clamp(0.5, 21.0)
+        : 3.0;
+
+    DateTime? startDate = thesis.createdAt;
+    if (startDate == null && thesis.stages.isNotEmpty) {
+      final sortedStages = List<ThesisProgressStage>.from(thesis.stages)
+        ..sort((a, b) => a.stageOrder.compareTo(b.stageOrder));
+      startDate =
+          sortedStages.first.startDate ?? sortedStages.first.completedDate;
+    }
+    startDate ??= DateTime.now();
+
+    final rawDays = DateTime.now().difference(startDate).inDays.clamp(0, 3650);
+    final daysForModel = rawDays < 7 ? 7 : rawDays;
+
+    final currentStage = thesis.currentStageOrder.clamp(1, 8);
+    final completedStages = (currentStage - 1).clamp(0, 7);
+    const priorDaysPerStage = 20.0;
+    final avgDaysPerStage =
+        (rawDays + 4.0 * priorDaysPerStage) / (completedStages + 3.0);
+
+    final consultationFrequency = (rawDays < 14 && totalConsults == 0)
+        ? 1.5
+        : (totalConsults / (daysForModel / 30.0)).clamp(0.0, 10.0);
+
+    final expectedStage = ((rawDays / 18.75).floor() + 1).clamp(1, 8);
+    final stageCompletionRate = (currentStage / expectedStage).clamp(0.25, 1.5);
+
+    final results = await Future.wait([
+      predictCompletionTime(
+        currentStageOrder: currentStage,
+        overallProgressPercentage: thesis.overallProgressPercentage,
+        daysSinceStart: daysForModel,
+        totalConsultations: totalConsults,
+        totalRevisions: revisionCount,
+        avgDaysPerStage: double.parse(avgDaysPerStage.toStringAsFixed(1)),
+      ),
+      predictOntimeRisk(
+        currentStageOrder: currentStage,
+        overallProgressPercentage: thesis.overallProgressPercentage,
+        daysSinceStart: daysForModel,
+        consultationFrequency:
+            double.parse(consultationFrequency.toStringAsFixed(1)),
+        revisionCount: revisionCount,
+        stageCompletionRate:
+            double.parse(stageCompletionRate.toStringAsFixed(2)),
+        avgLecturerTurnaroundDays:
+            double.parse(avgTurnaroundDays.toStringAsFixed(1)),
+      ),
+    ]);
+
+    return ThesisMlSummary(
+      completionPrediction: results[0] as CompletionTimePrediction,
+      ontimePrediction: results[1] as OntimeRiskPrediction,
+      totalConsultations: totalConsults,
+      daysSinceStart: rawDays,
+    );
+  }
+
   void dispose() {
     _client.close();
   }
+}
+
+class ThesisMlSummary {
+  final CompletionTimePrediction completionPrediction;
+  final OntimeRiskPrediction ontimePrediction;
+  final int totalConsultations;
+  final int daysSinceStart;
+
+  const ThesisMlSummary({
+    required this.completionPrediction,
+    required this.ontimePrediction,
+    required this.totalConsultations,
+    required this.daysSinceStart,
+  });
 }
 
 // =============================================================================
@@ -277,6 +372,51 @@ class TopicQualityPrediction {
       advisoryOnly: json['advisory_only'] as bool? ?? true,
       model: json['model'] as String,
     );
+  }
+
+  /// Label status yang disesuaikan dengan sudut pandang Dosen/Reviewer vs Mahasiswa.
+  String localizedLabel({required bool forLecturer}) {
+    switch (predictedStatus.toUpperCase()) {
+      case 'APPROVED':
+        return forLecturer
+            ? 'Memenuhi Standar (Layak Disetujui)'
+            : 'Layak Diajukan (Approved)';
+      case 'NEEDS_LECTURER_REVIEW':
+        return forLecturer
+            ? 'Perlu Evaluasi Lanjut (Borderline)'
+            : 'Perlu Tinjauan Dosen (Borderline)';
+      case 'REVISION':
+        return forLecturer
+            ? 'Disarankan Minta Revisi'
+            : 'Saran Perbaikan (Advisory)';
+      default:
+        return forLecturer
+            ? 'Konten Belum Memadai / Terlalu Singkat'
+            : 'Input Belum Memadai';
+    }
+  }
+
+  /// Catatan feedback yang disesuaikan dengan bahasa Dosen/Reviewer vs Mahasiswa.
+  String localizedFeedback({required bool forLecturer}) {
+    switch (predictedStatus.toUpperCase()) {
+      case 'APPROVED':
+        return forLecturer
+            ? 'Struktur usulan topik mahasiswa (judul, latar belakang, rumusan masalah, dan metodologi) sudah lengkap serta siap dipertimbangkan untuk disetujui.'
+            : 'Topik skripsi Anda sudah terstruktur dengan baik dan memenuhi standar dasar. Silakan ajukan atau tunggu evaluasi dosen pembimbing.';
+      case 'NEEDS_LECTURER_REVIEW':
+        return forLecturer
+            ? 'Model mendeteksi istilah khusus/baru atau skor ambang batas (borderline). Disarankan meninjau langsung kebaruan dan kelayakan teknis usulan mahasiswa ini.'
+            : 'Proposal Anda berada di ambang batas atau memuat istilah khusus/inovatif. Anda tetap dapat mengajukan topik ini agar ditinjau langsung oleh dosen, atau mempertajam rumusan masalah dan metode terlebih dahulu.';
+      case 'REVISION':
+        return forLecturer
+            ? 'Disarankan meminta mahasiswa memperjelas urgensi pada latar belakang, mempertajam rumusan masalah, serta merinci metode dan teknik evaluasi.'
+            : 'Saran perbaikan: pertajam urgensi di latar belakang, spesifikkan rumusan masalah, dan jelaskan metode serta teknik evaluasi sebelum direview dosen.';
+      default:
+        if (forLecturer) {
+          return 'Input usulan mahasiswa belum memenuhi panjang/kualitas teks minimum. Disarankan meminta mahasiswa melengkapi usulan sebelum disetujui. ($feedback)';
+        }
+        return feedback;
+    }
   }
 }
 

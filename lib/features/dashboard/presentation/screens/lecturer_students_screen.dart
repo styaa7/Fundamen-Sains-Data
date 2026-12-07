@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import 'lecturer_student_detail_screen.dart';
@@ -96,32 +97,14 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
 
     final completedCount = _theses.length - activeCount;
 
-    return Scaffold(
-      backgroundColor: AppColors.slate50,
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Mahasiswa Bimbingan',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            Text(
-              'Daftar mahasiswa & pemantauan skripsi aktif',
-              style: TextStyle(fontSize: 11.5, color: AppColors.slate500, fontWeight: FontWeight.normal),
-            ),
-          ],
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadStudents,
-        color: AppColors.primary,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+    return BentoShell(
+      activeRoute: '/lecturer/students',
+      title: 'Mahasiswa Bimbingan',
+      subtitle: 'Daftar mahasiswa & pemantauan skripsi aktif',
+      onRefresh: _loadStudents,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
               // Summary Statistics Row
               IntrinsicHeight(
                 child: Row(
@@ -237,13 +220,8 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
                   ),
                 )
               else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _filteredTheses.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final thesis = _filteredTheses[index];
+                BentoResponsiveGrid(
+                  children: _filteredTheses.map((thesis) {
                     final student = thesis['student_profile'];
                     final studentName = student?['full_name'] ?? 'Mahasiswa';
                     final studentNim = student?['identifier_number'] ?? '-';
@@ -435,12 +413,10 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
                         ],
                       ),
                     );
-                  },
+                  }).toList(),
                 ),
             ],
           ),
-        ),
-      ),
     );
   }
 

@@ -19,7 +19,7 @@ class LoadingShimmer extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.slate200.withOpacity(0.6),
+        color: AppColors.slate200.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(borderRadius),
       ),
     );

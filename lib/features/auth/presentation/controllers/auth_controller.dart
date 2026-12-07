@@ -38,6 +38,8 @@ class AuthState {
 class AuthController extends StateNotifier<AuthState> {
   final SupabaseService _service;
   StreamSubscription<dynamic>? _authSub;
+  bool _isExplicitLoginRunning = false;
+  Future<void>? _activeSync;
 
   AuthController(this._service) : super(const AuthState()) {
     _listenToAuthChanges();
@@ -51,6 +53,7 @@ class AuthController extends StateNotifier<AuthState> {
       final event = authState.event;
       if (event == AuthChangeEvent.signedIn ||
           event == AuthChangeEvent.tokenRefreshed) {
+        if (_isExplicitLoginRunning) return;
         syncCurrentSession();
       } else if (event == AuthChangeEvent.signedOut) {
         state = const AuthState();
@@ -68,8 +71,22 @@ class AuthController extends StateNotifier<AuthState> {
     await syncCurrentSession();
   }
 
-  Future<void> syncCurrentSession() async {
-    final user = await _service.verifyCurrentUserWithServer();
+  Future<void> syncCurrentSession({User? knownUser}) {
+    if (_activeSync != null && knownUser == null) {
+      return _activeSync!;
+    }
+    final future = _runSyncCurrentSession(knownUser: knownUser);
+    _activeSync = future;
+    future.whenComplete(() {
+      if (identical(_activeSync, future)) {
+        _activeSync = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _runSyncCurrentSession({User? knownUser}) async {
+    final user = knownUser ?? await _service.verifyCurrentUserWithServer();
     if (user == null) {
       state = const AuthState();
       return;
@@ -86,7 +103,9 @@ class AuthController extends StateNotifier<AuthState> {
     );
 
     try {
-      final profile = await _service.fetchUserProfile(user.id);
+      final profile = await _service
+          .fetchUserProfile(user.id)
+          .timeout(const Duration(seconds: 12));
       if (profile != null) {
         state = AuthState(
           isLoading: false,
@@ -101,7 +120,9 @@ class AuthController extends StateNotifier<AuthState> {
 
       RegistrationRequest? req;
       try {
-        req = await _service.fetchMyRegistrationRequest(user.id);
+        req = await _service
+            .fetchMyRegistrationRequest(user.id)
+            .timeout(const Duration(seconds: 10));
       } catch (_) {}
 
       state = AuthState(
@@ -119,9 +140,30 @@ class AuthController extends StateNotifier<AuthState> {
         authUserId: user.id,
         authEmail: user.email,
         authDisplayName: _extractDisplayName(user),
-        errorMessage: e.toString(),
+        errorMessage: _formatAuthError(e),
       );
     }
+  }
+
+  String _formatAuthError(Object e) {
+    if (e is TimeoutException) {
+      return 'Koneksi ke server timeout. Pastikan internet/Wi-Fi atau data seluler aktif, lalu coba matikan Private DNS / VPN jika akses Supabase terblokir.';
+    }
+    if (e is AuthException) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('invalid login credentials')) {
+        return 'Email atau kata sandi salah.';
+      }
+      if (msg.contains('socketexception') || msg.contains('failed host lookup')) {
+        return 'Tidak dapat menghubungi server Supabase. Periksa koneksi internet atau matikan Private DNS di HP.';
+      }
+      return e.message;
+    }
+    final raw = e.toString();
+    if (raw.contains('SocketException') || raw.contains('ClientException')) {
+      return 'Gagal terhubung ke server Supabase. Periksa Wi-Fi/data seluler atau Private DNS di HP Anda.';
+    }
+    return raw;
   }
 
   String? _extractDisplayName(User user) {
@@ -135,6 +177,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<bool> login(String email, String password) async {
+    _isExplicitLoginRunning = true;
     state = AuthState(
       isLoading: true,
       hasAuthSession: state.hasAuthSession,
@@ -146,13 +189,15 @@ class AuthController extends StateNotifier<AuthState> {
     );
 
     try {
-      final response = await _service.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      final response = await _service
+          .signInWithPassword(
+            email: email,
+            password: password,
+          )
+          .timeout(const Duration(seconds: 12));
       final user = response.user;
       if (user != null) {
-        await syncCurrentSession();
+        await syncCurrentSession(knownUser: user);
         return state.isAuthenticated;
       }
       state = const AuthState(
@@ -163,9 +208,11 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (e) {
       state = AuthState(
         isLoading: false,
-        errorMessage: e.toString(),
+        errorMessage: _formatAuthError(e),
       );
       return false;
+    } finally {
+      _isExplicitLoginRunning = false;
     }
   }
 
