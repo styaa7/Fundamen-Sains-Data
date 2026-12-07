@@ -249,10 +249,7 @@ class MlApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
-        throw MlApiException(
-          'API Error ${response.statusCode}: ${response.body}',
-          statusCode: response.statusCode,
-        );
+        throw _buildHttpException(path, response);
       }
     } catch (e) {
       if (e is MlApiException) rethrow;
@@ -269,15 +266,34 @@ class MlApiService {
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
-        throw MlApiException(
-          'API Error ${response.statusCode}: ${response.body}',
-          statusCode: response.statusCode,
-        );
+        throw _buildHttpException(path, response);
       }
     } catch (e) {
       if (e is MlApiException) rethrow;
       throw MlApiException('Connection error: $e');
     }
+  }
+
+  MlApiException _buildHttpException(String path, http.Response response) {
+    if (response.statusCode == 404 && path.startsWith('/ai/')) {
+      return MlApiException(
+        'Endpoint $path belum tersedia di server ($baseUrl). Deploy ulang backend ml_api terbaru ke Render.',
+        statusCode: 404,
+      );
+    }
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        return MlApiException(
+          decoded['detail'].toString(),
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (_) {}
+    return MlApiException(
+      'API Error ${response.statusCode}: ${response.body}',
+      statusCode: response.statusCode,
+    );
   }
 
   Future<ThesisMlSummary> computeAndPredictThesisProgress({

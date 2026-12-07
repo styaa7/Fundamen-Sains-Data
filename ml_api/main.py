@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import List, Optional
 
 load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), ".env"))
 
@@ -183,7 +183,7 @@ class AiConsultationHelperRequest(BaseModel):
     current_stage_order: int = Field(1, ge=1, le=8)
     current_stage_name: str = Field("Pengajuan Topik")
     progress_percentage: float = Field(0.0, ge=0, le=100)
-    recent_notes: list[str] = Field(default_factory=list)
+    recent_notes: List[str] = Field(default_factory=list)
 
 
 class AiSmartTipRequest(BaseModel):

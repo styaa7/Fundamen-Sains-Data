@@ -10,7 +10,7 @@ Menyediakan helper bersama `_call_gemini_json` dan fungsi khusus untuk:
 
 import json
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import httpx
 
@@ -46,7 +46,7 @@ async def _call_gemini_json(
     prompt: str,
     *,
     temperature: float = 0.4,
-) -> tuple[Dict[str, Any], str]:
+) -> Tuple[Dict[str, Any], str]:
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise AiAdvisorError(
