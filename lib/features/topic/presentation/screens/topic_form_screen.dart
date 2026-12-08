@@ -8,6 +8,7 @@ import '../../../../core/widgets/ai_topic_review_card.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -760,8 +761,8 @@ class _TopicFormScreenState extends ConsumerState<TopicFormScreen> {
                   color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
+                child: const AppSvgIcon(
+                  AppIcons.stars,
                   color: AppColors.accent,
                   size: 20,
                 ),

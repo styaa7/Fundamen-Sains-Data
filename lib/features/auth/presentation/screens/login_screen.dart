@@ -6,8 +6,9 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/widgets/double_back_exit_scope.dart';
+import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/skripsiflow_logo.dart';
 import '../controllers/auth_controller.dart';
 
@@ -77,97 +78,92 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     final authState = ref.watch(authControllerProvider);
+    final isDesktop = BentoResponsive.isDesktop(context);
 
-    return DoubleBackExitScope(
-      child: Scaffold(
-        backgroundColor: AppColors.slate50,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 28.0),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: AppCard(
-                padding: const EdgeInsets.all(24),
-                borderRadius: 20,
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Brand Header Lockup
-                      Row(
-                        children: [
-                          const SkripsiFlowLogo(size: 46, borderRadius: 13),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'SkripsiFlow',
-                                  style: AppTheme.displayFont(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.slate900,
-                                  ),
-                                ),
-                                const Text(
-                                  'Portal Bimbingan Skripsi',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppColors.slate500,
-                                  ),
-                                ),
-                              ],
-                            ),
+    final loginCard = AppCard(
+      padding: const EdgeInsets.all(24),
+      borderRadius: 20,
+      border: Border.all(color: AppColors.slate300),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!isDesktop) ...[
+              // Brand Header Lockup (Mobile)
+              Row(
+                children: [
+                  const SkripsiFlowLogo(size: 44, borderRadius: 12),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SkripsiFlow',
+                          style: AppTheme.displayFont(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.slate900,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Selamat Datang di SkripsiFlow',
-                        style: AppTheme.displayFont(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.slate900,
-                          letterSpacing: -0.5,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi mahasiswa & dosen.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.slate600,
-                          height: 1.45,
+                        const Text(
+                          'Portal Bimbingan Skripsi',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.slate500,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
+            Text(
+              'Selamat Datang di SkripsiFlow',
+              style: AppTheme.displayFont(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.slate900,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Masuk untuk mengelola bimbingan, jadwal konsultasi, dan progress skripsi mahasiswa & dosen.',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.slate600,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 24),
 
-                    if (authState.errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.dangerLight,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                authState.errorMessage!,
-                                style: const TextStyle(fontSize: 12, color: AppColors.danger),
-                              ),
-                            ),
-                          ],
-                        ),
+            if (authState.errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerLight,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        authState.errorMessage!,
+                        style: const TextStyle(fontSize: 12, color: AppColors.danger),
                       ),
-                      const SizedBox(height: 18),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
 
                     // Quick Role Selector for Easy Testing
                     Container(
@@ -197,6 +193,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 roleKey: 'mahasiswa',
                                 label: 'Mahasiswa',
                                 icon: Icons.person_outline_rounded,
+                                svgIcon: AppIcons.user,
                                 email: 'mahasiswa@kampus.ac.id',
                               ),
                               const SizedBox(width: 8),
@@ -312,15 +309,294 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textAlign: TextAlign.center,
                         ),
                       ),
+          ],
+        ),
+      ),
+    );
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFEAEFF0),
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: _EditorialDotGridPainter(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isDesktop ? 32.0 : 18.0,
+                  vertical: isDesktop ? 32.0 : 22.0,
+                ),
+                child: isDesktop
+                    ? ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1080),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              flex: 7,
+                              child: _buildDesktopShowcasePanel(),
+                            ),
+                            const SizedBox(width: 40),
+                            SizedBox(
+                              width: 430,
+                              child: loginCard,
+                            ),
+                          ],
+                        ),
+                      )
+                    : ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                _buildHighlightPill(
+                                  label: 'Roadmap 8 Tahap',
+                                  color: AppColors.primary,
+                                  icon: Icons.route_outlined,
+                                  svgIcon: AppIcons.route,
+                                ),
+                                _buildHighlightPill(
+                                  label: 'AI Coach & Analytics',
+                                  color: AppColors.accent,
+                                  icon: Icons.auto_awesome_rounded,
+                                  svgIcon: AppIcons.stars,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            loginCard,
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Terintegrasi Kalender & Asisten AI Skripsi',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.slate500,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHighlightPill({
+    required String label,
+    required Color color,
+    required IconData icon,
+    String? svgIcon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.slate300),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (svgIcon != null)
+            AppSvgIcon(svgIcon, size: 14, color: color)
+          else
+            Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopShowcasePanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
+          decoration: BoxDecoration(
+            color: AppColors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.slate300),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SkripsiFlowLogo(size: 38, borderRadius: 11),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SkripsiFlow',
+                    style: AppTheme.displayFont(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.slate900,
+                    ),
+                  ),
+                  const Text(
+                    'Portal Bimbingan Skripsi Terstruktur',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.slate500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        RichText(
+          text: TextSpan(
+            style: AppTheme.displayFont(
+              fontSize: 31,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate900,
+              letterSpacing: -0.7,
+            ).copyWith(height: 1.22),
+            children: const [
+              TextSpan(text: 'Kelola bimbingan skripsi lebih terarah dengan '),
+              TextSpan(
+                text: 'Roadmap 8 Tahap',
+                style: TextStyle(color: AppColors.primary),
+              ),
+              TextSpan(text: ' & '),
+              TextSpan(
+                text: 'AI Analytics.',
+                style: TextStyle(color: AppColors.accent),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Satu ruang kerja editorial untuk mahasiswa, dosen pembimbing, dan admin akademik—dari pra-evaluasi judul hingga persiapan sidang akhir.',
+          style: TextStyle(
+            fontSize: 14,
+            color: AppColors.slate600,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 24),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: AppCard(
+                  padding: const EdgeInsets.all(16),
+                  borderRadius: 16,
+                  border: Border.all(color: AppColors.slate300),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.accentLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const AppSvgIcon(
+                          AppIcons.stars,
+                          size: 20,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'AI Topic & Progress Coach',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slate900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Estimasi kelulusan ML, pra-evaluasi judul, dan target mingguan otomatis.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate600,
+                          height: 1.4,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppCard(
+                  padding: const EdgeInsets.all(16),
+                  borderRadius: 16,
+                  border: Border.all(color: AppColors.slate300),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const AppSvgIcon(
+                          AppIcons.calendarCheck,
+                          size: 20,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Bimbingan & Kalender',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.slate900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Jadwalkan sesi bimbingan, susun agenda AI, dan sinkron ke kalender HP.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ),
-      ),
+      ],
     );
   }
 
@@ -328,6 +604,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     required String roleKey,
     required String label,
     required IconData icon,
+    String? svgIcon,
     required String email,
   }) {
     final isSelected = _selectedDemoRole == roleKey;
@@ -351,11 +628,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? AppColors.primary : AppColors.slate600,
-              ),
+              if (svgIcon != null)
+                AppSvgIcon(
+                  svgIcon,
+                  size: 14,
+                  color: isSelected ? AppColors.primary : AppColors.slate600,
+                )
+              else
+                Icon(
+                  icon,
+                  size: 14,
+                  color: isSelected ? AppColors.primary : AppColors.slate600,
+                ),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -375,4 +659,211 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
+}
+
+class _EditorialDotGridPainter extends CustomPainter {
+  const _EditorialDotGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Light Sage-Zinc canvas so crisp white cards stand out clearly.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFEAEFF0),
+    );
+
+    final shortest = size.shortestSide;
+
+    // 1. Richer mesh glow accents (Teal top-left, Indigo bottom-right, soft Amber top-right).
+    final tealRadius = (shortest * 0.62).clamp(240.0, 560.0);
+    final tealCenter = Offset(size.width * 0.14, size.height * 0.14);
+    canvas.drawCircle(
+      tealCenter,
+      tealRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            AppColors.primary.withValues(alpha: 0.19),
+            AppColors.primary.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: tealCenter, radius: tealRadius)),
+    );
+
+    final indigoRadius = (shortest * 0.62).clamp(240.0, 560.0);
+    final indigoCenter = Offset(size.width * 0.88, size.height * 0.86);
+    canvas.drawCircle(
+      indigoCenter,
+      indigoRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            AppColors.accent.withValues(alpha: 0.15),
+            AppColors.accent.withValues(alpha: 0.0),
+          ],
+        ).createShader(
+          Rect.fromCircle(center: indigoCenter, radius: indigoRadius),
+        ),
+    );
+
+    final amberRadius = (shortest * 0.44).clamp(160.0, 380.0);
+    final amberCenter = Offset(size.width * 0.84, size.height * 0.12);
+    const amberAccent = Color(0xFFF59E0B);
+    canvas.drawCircle(
+      amberCenter,
+      amberRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            amberAccent.withValues(alpha: 0.07),
+            amberAccent.withValues(alpha: 0.0),
+          ],
+        ).createShader(
+          Rect.fromCircle(center: amberCenter, radius: amberRadius),
+        ),
+    );
+
+    // 2. Fine architectural dot-grid on Sage-Zinc surface.
+    final dotPaint = Paint()
+      ..color = AppColors.slate500.withValues(alpha: 0.22)
+      ..style = PaintingStyle.fill;
+
+    const spacing = 22.0;
+    for (double y = 11.0; y < size.height; y += spacing) {
+      for (double x = 11.0; x < size.width; x += spacing) {
+        canvas.drawCircle(Offset(x, y), 1.2, dotPaint);
+      }
+    }
+
+    // 3. Subtle architectural contour rings (top-left) & AI 4-point spark watermark (top-right).
+    final contourCenter = Offset(size.width * 0.06, size.height * 0.12);
+    canvas.drawCircle(
+      contourCenter,
+      (shortest * 0.24).clamp(90.0, 190.0),
+      Paint()
+        ..color = AppColors.primary.withValues(alpha: 0.09)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    canvas.drawCircle(
+      contourCenter,
+      (shortest * 0.32).clamp(130.0, 260.0),
+      Paint()
+        ..color = AppColors.primary.withValues(alpha: 0.05)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    _drawFourPointSpark(
+      canvas,
+      center: Offset(size.width * 0.91, size.height * 0.14),
+      radius: 16,
+      color: AppColors.accent.withValues(alpha: 0.11),
+    );
+    _drawFourPointSpark(
+      canvas,
+      center: Offset(size.width * 0.885, size.height * 0.195),
+      radius: 7,
+      color: AppColors.primary.withValues(alpha: 0.12),
+    );
+
+    // 4. Sweeping academic roadmap ribbon curves (Teal solid + Indigo dashed parallel).
+    final tealWave = Path()
+      ..moveTo(-size.width * 0.04, size.height * 0.78)
+      ..cubicTo(
+        size.width * 0.24,
+        size.height * 0.62,
+        size.width * 0.56,
+        size.height * 0.94,
+        size.width * 1.04,
+        size.height * 0.68,
+      );
+    canvas.drawPath(
+      tealWave,
+      Paint()
+        ..color = AppColors.primary.withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final indigoWave = Path()
+      ..moveTo(-size.width * 0.04, size.height * 0.84)
+      ..cubicTo(
+        size.width * 0.28,
+        size.height * 0.69,
+        size.width * 0.58,
+        size.height * 0.99,
+        size.width * 1.04,
+        size.height * 0.75,
+      );
+    _drawDashedPath(
+      canvas,
+      indigoWave,
+      Paint()
+        ..color = AppColors.accent.withValues(alpha: 0.15)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round,
+      dashWidth: 10,
+      dashSpace: 8,
+    );
+  }
+
+  void _drawDashedPath(
+    Canvas canvas,
+    Path path,
+    Paint paint, {
+    required double dashWidth,
+    required double dashSpace,
+  }) {
+    for (final metric in path.computeMetrics()) {
+      double distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  void _drawFourPointSpark(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required Color color,
+  }) {
+    final inner = radius * 0.28;
+    final spark = Path()
+      ..moveTo(center.dx, center.dy - radius)
+      ..quadraticBezierTo(
+        center.dx + inner * 0.4,
+        center.dy - inner * 0.4,
+        center.dx + radius,
+        center.dy,
+      )
+      ..quadraticBezierTo(
+        center.dx + inner * 0.4,
+        center.dy + inner * 0.4,
+        center.dx,
+        center.dy + radius,
+      )
+      ..quadraticBezierTo(
+        center.dx - inner * 0.4,
+        center.dy + inner * 0.4,
+        center.dx - radius,
+        center.dy,
+      )
+      ..quadraticBezierTo(
+        center.dx - inner * 0.4,
+        center.dy - inner * 0.4,
+        center.dx,
+        center.dy - radius,
+      )
+      ..close();
+
+    canvas.drawPath(spark, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

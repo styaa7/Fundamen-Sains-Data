@@ -7,6 +7,7 @@ import '../../../../core/models/user_role.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -618,8 +619,11 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                   color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.auto_awesome_rounded,
-                    color: AppColors.accent, size: 20),
+                child: const AppSvgIcon(
+                  AppIcons.stars,
+                  color: AppColors.accent,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

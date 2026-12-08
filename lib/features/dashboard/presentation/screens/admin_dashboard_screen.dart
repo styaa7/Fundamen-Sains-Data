@@ -7,6 +7,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -110,6 +111,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         value: _isLoadingStats ? '...' : '${_stats['consultations']}',
         caption: 'Total jadwal tercatat',
         icon: Icons.event_available_outlined,
+        svgIcon: AppIcons.calendarCheck,
         accentColor: AppColors.success,
         accentBackground: AppColors.successLight,
         onTap: () => context.go('/admin/theses'),
@@ -237,6 +239,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 const Divider(height: 1, color: AppColors.border),
                 _AdminMenuRow(
                   icon: Icons.analytics_outlined,
+                  svgIcon: AppIcons.flagCheckered,
                   color: AppColors.success,
                   title: 'Monitoring Laju Kelulusan Skripsi',
                   subtitle: 'Laporan progress mahasiswa & 8 tahapan skripsi',
@@ -253,6 +256,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
 class _AdminMenuRow extends StatelessWidget {
   final IconData icon;
+  final String? svgIcon;
   final Color color;
   final String title;
   final String subtitle;
@@ -260,6 +264,7 @@ class _AdminMenuRow extends StatelessWidget {
 
   const _AdminMenuRow({
     required this.icon,
+    this.svgIcon,
     required this.color,
     required this.title,
     required this.subtitle,
@@ -281,7 +286,9 @@ class _AdminMenuRow extends StatelessWidget {
                 color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 20, color: color),
+              child: svgIcon != null
+                  ? Center(child: AppSvgIcon(svgIcon!, size: 20, color: color))
+                  : Icon(icon, size: 20, color: color),
             ),
             const SizedBox(width: 14),
             Expanded(

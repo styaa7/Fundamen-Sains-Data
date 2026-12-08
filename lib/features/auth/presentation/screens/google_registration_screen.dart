@@ -10,7 +10,6 @@ import '../../../../core/models/user_role.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/widgets/double_back_exit_scope.dart';
 import '../controllers/auth_controller.dart';
 
 class GoogleRegistrationScreen extends ConsumerStatefulWidget {
@@ -297,9 +296,8 @@ class _GoogleRegistrationScreenState
     final req = auth.registrationRequest;
     final showStatusScreen = req != null && !_isEditingRejected;
 
-    return DoubleBackExitScope(
-      child: Scaffold(
-        backgroundColor: AppColors.slate50,
+    return Scaffold(
+      backgroundColor: AppColors.slate50,
       appBar: AppBar(
         title: Text(
           showStatusScreen
@@ -371,7 +369,6 @@ class _GoogleRegistrationScreenState
               ),
             )
           : null,
-      ),
     );
   }
 

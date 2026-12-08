@@ -7,6 +7,7 @@ import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../models/user_profile_model.dart';
 import '../models/user_role.dart';
 import 'app_card.dart';
+import 'app_svg_icon.dart';
 import 'double_back_exit_scope.dart';
 import 'skripsiflow_logo.dart';
 
@@ -22,6 +23,7 @@ class BentoNavItem {
   final String shortLabel;
   final String route;
   final IconData icon;
+  final String? svgIcon;
   final int? badgeCount;
   final bool showInBottomNav;
 
@@ -30,6 +32,7 @@ class BentoNavItem {
     required this.shortLabel,
     required this.route,
     required this.icon,
+    this.svgIcon,
     this.badgeCount,
     this.showInBottomNav = true,
   });
@@ -97,6 +100,7 @@ class BentoShell extends ConsumerWidget {
             shortLabel: 'Konsultasi',
             route: '/lecturer/consultations',
             icon: Icons.calendar_today_outlined,
+            svgIcon: AppIcons.calendarCheck,
           ),
           const BentoNavItem(
             label: 'Mahasiswa Bimbingan',
@@ -109,6 +113,7 @@ class BentoShell extends ConsumerWidget {
             shortLabel: 'AI Lab',
             route: '/analytics',
             icon: Icons.auto_graph_rounded,
+            svgIcon: AppIcons.stars,
             showInBottomNav: false,
           ),
         ];
@@ -138,12 +143,14 @@ class BentoShell extends ConsumerWidget {
             shortLabel: 'Kelulusan',
             route: '/admin/theses',
             icon: Icons.insights_outlined,
+            svgIcon: AppIcons.flagCheckered,
           ),
           const BentoNavItem(
             label: 'AI Analytics Lab',
             shortLabel: 'AI Lab',
             route: '/analytics',
             icon: Icons.auto_graph_rounded,
+            svgIcon: AppIcons.stars,
             showInBottomNav: false,
           ),
         ];
@@ -167,18 +174,21 @@ class BentoShell extends ConsumerWidget {
             shortLabel: 'Konsultasi',
             route: '/student/consultation',
             icon: Icons.calendar_today_outlined,
+            svgIcon: AppIcons.calendarCheck,
           ),
           BentoNavItem(
             label: 'Roadmap 8 Tahap',
             shortLabel: 'Roadmap',
             route: '/student/progress',
             icon: Icons.route_outlined,
+            svgIcon: AppIcons.route,
           ),
           BentoNavItem(
             label: 'AI Analytics',
             shortLabel: 'AI Lab',
             route: '/analytics',
             icon: Icons.auto_graph_rounded,
+            svgIcon: AppIcons.stars,
             showInBottomNav: false,
           ),
         ];
@@ -337,7 +347,14 @@ class BentoShell extends ConsumerWidget {
           : null,
     );
 
-    return DoubleBackExitScope(child: scaffold);
+    const dashboardRoutes = {
+      '/student/dashboard',
+      '/lecturer/dashboard',
+      '/admin/dashboard',
+    };
+    return dashboardRoutes.contains(activeRoute)
+        ? DoubleBackExitScope(child: scaffold)
+        : scaffold;
   }
 
   Widget _buildBodyContainer(BuildContext context, {required bool isDesktop}) {
@@ -542,8 +559,8 @@ class _DesktopSidebar extends StatelessWidget {
                       tooltip: 'Profil',
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.all(6),
-                      icon: const Icon(
-                        Icons.person_outline_rounded,
+                      icon: const AppSvgIcon(
+                        AppIcons.user,
                         size: 18,
                         color: AppColors.slate600,
                       ),
@@ -710,13 +727,21 @@ class _MobileBottomBar extends StatelessWidget {
                             scale: isSelected ? 1.06 : 1.0,
                             duration: const Duration(milliseconds: 160),
                             curve: Curves.easeOutCubic,
-                            child: Icon(
-                              item.icon,
-                              size: 20,
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.slate400,
-                            ),
+                            child: item.svgIcon != null
+                                ? AppSvgIcon(
+                                    item.svgIcon!,
+                                    size: 20,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.slate400,
+                                  )
+                                : Icon(
+                                    item.icon,
+                                    size: 20,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.slate400,
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -793,13 +818,22 @@ class _SidebarNavTileState extends State<_SidebarNavTile> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               child: Row(
                 children: [
-                  Icon(
-                    widget.item.icon,
-                    size: 19,
-                    color: widget.isActive
-                        ? AppColors.primary
-                        : (_isHovered ? AppColors.slate800 : AppColors.slate500),
-                  ),
+                  if (widget.item.svgIcon != null)
+                    AppSvgIcon(
+                      widget.item.svgIcon!,
+                      size: 19,
+                      color: widget.isActive
+                          ? AppColors.primary
+                          : (_isHovered ? AppColors.slate800 : AppColors.slate500),
+                    )
+                  else
+                    Icon(
+                      widget.item.icon,
+                      size: 19,
+                      color: widget.isActive
+                          ? AppColors.primary
+                          : (_isHovered ? AppColors.slate800 : AppColors.slate500),
+                    ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -848,6 +882,7 @@ class BentoKpiCard extends StatelessWidget {
   final String value;
   final String? caption;
   final IconData icon;
+  final String? svgIcon;
   final Color? accentColor;
   final Color? accentBackground;
   final Widget? trailingBadge;
@@ -859,6 +894,7 @@ class BentoKpiCard extends StatelessWidget {
     required this.value,
     this.caption,
     required this.icon,
+    this.svgIcon,
     this.accentColor,
     this.accentBackground,
     this.trailingBadge,
@@ -901,7 +937,9 @@ class BentoKpiCard extends StatelessWidget {
                     color: bg,
                     borderRadius: BorderRadius.circular(9),
                   ),
-                  child: Icon(icon, size: 15, color: fg),
+                  child: svgIcon != null
+                      ? AppSvgIcon(svgIcon!, size: 15, color: fg)
+                      : Icon(icon, size: 15, color: fg),
                 ),
             ],
           ),
@@ -1079,6 +1117,7 @@ class BentoPillBadge extends StatelessWidget {
   final Color color;
   final Color backgroundColor;
   final IconData? icon;
+  final String? svgIcon;
 
   const BentoPillBadge({
     super.key,
@@ -1086,6 +1125,7 @@ class BentoPillBadge extends StatelessWidget {
     this.color = AppColors.primary,
     this.backgroundColor = AppColors.primaryLight,
     this.icon,
+    this.svgIcon,
   });
 
   @override
@@ -1099,7 +1139,10 @@ class BentoPillBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
+          if (svgIcon != null) ...[
+            AppSvgIcon(svgIcon!, size: 13, color: color),
+            const SizedBox(width: 5),
+          ] else if (icon != null) ...[
             Icon(icon, size: 13, color: color),
             const SizedBox(width: 5),
           ],

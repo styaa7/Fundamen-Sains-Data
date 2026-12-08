@@ -8,6 +8,7 @@ import '../../../../core/services/ml_api_service.dart';
 import '../../../../core/widgets/ai_topic_review_card.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 
 /// Analytics Dashboard Screen — Unified Light Modern Editorial Bento
@@ -619,7 +620,11 @@ class _TopicQualityTabState extends State<_TopicQualityTab> {
                       color: AppColors.accent,
                     ),
                   )
-                : const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.accent),
+                : const AppSvgIcon(
+                    AppIcons.magicWand,
+                    size: 18,
+                    color: AppColors.accent,
+                  ),
             label: Text(
               _loadingAi ? 'Meminta Ulasan AI...' : 'Pertajam Topik & Judul (AI)',
               style: const TextStyle(
@@ -1137,7 +1142,7 @@ Widget _buildPredictButton(
                 strokeWidth: 2,
               ),
             )
-          : const Icon(Icons.auto_awesome_rounded, size: 18),
+          : const AppSvgIcon(AppIcons.stars, size: 18, color: AppColors.white),
       label: Text(
         loading ? 'Memproses...' : label,
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),

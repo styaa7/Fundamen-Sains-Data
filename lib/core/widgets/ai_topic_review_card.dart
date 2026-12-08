@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_theme.dart';
 import '../services/ml_api_service.dart';
+import 'app_svg_icon.dart';
 import 'bento_shell.dart';
 
 /// Kartu hasil ulasan kualitatif & alternatif judul dari Gemini AI Advisor.
@@ -35,9 +36,9 @@ class AiTopicReviewCard extends StatelessWidget {
                   color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 16,
+                child: const AppSvgIcon(
+                  AppIcons.stars,
+                  size: 17,
                   color: AppColors.accent,
                 ),
               ),

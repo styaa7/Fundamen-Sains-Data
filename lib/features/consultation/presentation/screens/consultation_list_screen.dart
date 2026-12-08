@@ -8,6 +8,7 @@ import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
@@ -345,7 +346,11 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
                       children: [
                         const Padding(
                           padding: EdgeInsets.only(top: 2),
-                          child: Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.primary),
+                          child: AppSvgIcon(
+                            AppIcons.calendarCheck,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Flexible(

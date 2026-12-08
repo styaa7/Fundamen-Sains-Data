@@ -11,6 +11,7 @@ import '../../../../core/services/ml_api_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -613,10 +614,10 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
                   color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
+                child: const AppSvgIcon(
+                  AppIcons.stars,
                   color: AppColors.accent,
-                  size: 19,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -885,7 +886,11 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, size: 15, color: AppColors.accent),
+              const AppSvgIcon(
+                AppIcons.starsMinimal,
+                size: 16,
+                color: AppColors.accent,
+              ),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(

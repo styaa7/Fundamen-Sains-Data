@@ -9,6 +9,7 @@ import '../../../../core/widgets/ai_consultation_helper_card.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/calendar_sync_sheet.dart';
@@ -490,7 +491,11 @@ class _ConsultationBookingScreenState extends ConsumerState<ConsultationBookingS
                               color: AppColors.accent,
                             ),
                           )
-                        : const Icon(Icons.auto_awesome_rounded, size: 14),
+                        : const AppSvgIcon(
+                            AppIcons.magicWand,
+                            size: 15,
+                            color: AppColors.accent,
+                          ),
                     label: Text(
                       _isDraftingAgendaAi ? 'Menyusun...' : 'Susun AI',
                       style: const TextStyle(

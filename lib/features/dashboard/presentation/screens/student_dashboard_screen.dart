@@ -15,6 +15,7 @@ import '../../../../core/services/supabase_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_snackbar.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/calendar_sync_sheet.dart';
 import '../../../../core/widgets/notification_bell_button.dart';
@@ -1322,10 +1323,10 @@ class _StudentDashboardScreenState
                   color: AppColors.accentLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  Icons.auto_graph_rounded,
+                child: const AppSvgIcon(
+                  AppIcons.stars,
                   color: AppColors.accent,
-                  size: 18,
+                  size: 19,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1590,8 +1591,11 @@ class _StudentDashboardScreenState
         children: [
           Row(
             children: [
-              const Icon(Icons.route_rounded,
-                  color: AppColors.primary, size: 16),
+              const AppSvgIcon(
+                AppIcons.route,
+                color: AppColors.primary,
+                size: 17,
+              ),
               const SizedBox(width: 6),
               const Text(
                 'ROADMAP SKRIPSI ANDA',
@@ -1728,8 +1732,13 @@ class _StudentDashboardScreenState
             ),
             child: Row(
               children: [
-                const Icon(Icons.flag_outlined,
-                    size: 15, color: AppColors.primary),
+                AppSvgIcon(
+                  _overallProgress >= 100.0
+                      ? AppIcons.flagCheckered
+                      : AppIcons.flag,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1790,6 +1799,7 @@ class _StudentDashboardScreenState
             label: 'Konsultasi',
             value: '$consultationCount Sesi',
             icon: Icons.event_available_rounded,
+            svgIcon: AppIcons.calendarCheck,
             color: AppColors.primary,
             onTap: () => context.push('/student/consultation'),
           ),
@@ -1810,6 +1820,9 @@ class _StudentDashboardScreenState
             label: 'Progres Skripsi',
             value: stageText,
             icon: Icons.flag_outlined,
+            svgIcon: _overallProgress >= 100.0
+                ? AppIcons.flagCheckered
+                : AppIcons.flag,
             color: AppColors.accent,
             onTap: () => context.push('/student/progress'),
           ),
@@ -1822,6 +1835,7 @@ class _StudentDashboardScreenState
     required String label,
     required String value,
     required IconData icon,
+    String? svgIcon,
     required Color color,
     required VoidCallback onTap,
   }) {
@@ -1839,7 +1853,9 @@ class _StudentDashboardScreenState
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, color: color, size: 14),
+                child: svgIcon != null
+                    ? AppSvgIcon(svgIcon, color: color, size: 14)
+                    : Icon(icon, color: color, size: 14),
               ),
               const Spacer(),
               const Icon(Icons.chevron_right_rounded,
@@ -1886,6 +1902,7 @@ class _StudentDashboardScreenState
         'title': 'Jadwal',
         'shortTitle': 'Jadwal',
         'icon': Icons.calendar_month_rounded,
+        'svgIcon': AppIcons.calendarCheck,
         'color': AppColors.info,
         'bg': AppColors.infoLight,
         'route': '/student/consultation',
@@ -1902,6 +1919,7 @@ class _StudentDashboardScreenState
         'title': 'Roadmap',
         'shortTitle': 'Roadmap',
         'icon': Icons.route_rounded,
+        'svgIcon': AppIcons.route,
         'color': AppColors.primaryDark,
         'bg': AppColors.primaryLight,
         'route': '/student/progress',
@@ -1910,6 +1928,7 @@ class _StudentDashboardScreenState
         'title': 'ML Lab',
         'shortTitle': 'AI Lab',
         'icon': Icons.auto_graph_rounded,
+        'svgIcon': AppIcons.stars,
         'color': AppColors.accent,
         'bg': AppColors.accentLight,
         'route': '/analytics',
@@ -1942,8 +1961,17 @@ class _StudentDashboardScreenState
                     color: a['bg'] as Color,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(a['icon'] as IconData,
-                      color: a['color'] as Color, size: 16),
+                  child: (a['svgIcon'] as String?) != null
+                      ? AppSvgIcon(
+                          a['svgIcon'] as String,
+                          color: a['color'] as Color,
+                          size: 16,
+                        )
+                      : Icon(
+                          a['icon'] as IconData,
+                          color: a['color'] as Color,
+                          size: 16,
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -2014,8 +2042,17 @@ class _StudentDashboardScreenState
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Center(
-                        child: Icon(a['icon'] as IconData,
-                            color: a['color'] as Color, size: 21),
+                        child: (a['svgIcon'] as String?) != null
+                            ? AppSvgIcon(
+                                a['svgIcon'] as String,
+                                color: a['color'] as Color,
+                                size: 21,
+                              )
+                            : Icon(
+                                a['icon'] as IconData,
+                                color: a['color'] as Color,
+                                size: 21,
+                              ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -2103,7 +2140,11 @@ class _StudentDashboardScreenState
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
                 onPressed: () => context.push('/student/consultation/book'),
-                icon: const Icon(Icons.calendar_month_rounded, size: 16),
+                icon: const AppSvgIcon(
+                  AppIcons.calendarCheck,
+                  size: 16,
+                  color: AppColors.white,
+                ),
                 label: const Text('Jadwalkan Bimbingan Baru',
                     style:
                         TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -2138,8 +2179,11 @@ class _StudentDashboardScreenState
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Center(
-                  child: Icon(Icons.person_outline_rounded,
-                      color: AppColors.primary, size: 24),
+                  child: AppSvgIcon(
+                    AppIcons.user,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -2178,8 +2222,11 @@ class _StudentDashboardScreenState
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_rounded,
-                        size: 14, color: AppColors.primary),
+                    const AppSvgIcon(
+                      AppIcons.calendarCheck,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -2244,7 +2291,11 @@ class _StudentDashboardScreenState
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   onPressed: () => context.push('/student/consultation'),
-                  icon: const Icon(Icons.calendar_today_rounded, size: 15),
+                  icon: const AppSvgIcon(
+                    AppIcons.calendarCheck,
+                    size: 15,
+                    color: AppColors.slate700,
+                  ),
                   label: const Text('Detail Jadwal',
                       style:
                           TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -2875,13 +2926,17 @@ class _StudentDashboardScreenState
               color: AppColors.white,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              isAiTip
-                  ? Icons.auto_awesome_rounded
-                  : Icons.lightbulb_outline_rounded,
-              color: isAiTip ? AppColors.accent : AppColors.primary,
-              size: 18,
-            ),
+            child: isAiTip
+                ? const AppSvgIcon(
+                    AppIcons.starsMinimal,
+                    color: AppColors.accent,
+                    size: 18,
+                  )
+                : const Icon(
+                    Icons.lightbulb_outline_rounded,
+                    color: AppColors.primary,
+                    size: 18,
+                  ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2934,9 +2989,9 @@ class _StudentDashboardScreenState
                                 ),
                               )
                             else
-                              const Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 11,
+                              const AppSvgIcon(
+                                AppIcons.starsMinimal,
+                                size: 12,
                                 color: AppColors.accent,
                               ),
                             const SizedBox(width: 4),

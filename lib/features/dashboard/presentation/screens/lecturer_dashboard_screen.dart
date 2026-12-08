@@ -11,6 +11,7 @@ import '../../../../core/models/topic_change_request_model.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/utils/app_date_format.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/notification_bell_button.dart';
@@ -635,7 +636,7 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
         ),
         IconButton(
           tooltip: 'Profil Dosen',
-          icon: const Icon(Icons.person_outline_rounded),
+          icon: const AppSvgIcon(AppIcons.user, size: 20, color: AppColors.slate700),
           onPressed: () => context.push('/lecturer/profile'),
         ),
       ],
@@ -671,6 +672,7 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
         value: _isLoading ? '...' : '${_consultations.length} Sesi',
         caption: 'Jadwal bimbingan WIB',
         icon: Icons.event_available_outlined,
+        svgIcon: AppIcons.calendarCheck,
         accentColor: AppColors.success,
         accentBackground: AppColors.successLight,
         onTap: () => context.go('/lecturer/consultations'),
@@ -1078,7 +1080,11 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
                         Expanded(
                           child: Row(
                             children: [
-                              const Icon(Icons.flag_outlined, size: 14, color: AppColors.primary),
+                              AppSvgIcon(
+                                isCompletedAll ? AppIcons.flagCheckered : AppIcons.flag,
+                                size: 14,
+                                color: isCompletedAll ? AppColors.success : AppColors.primary,
+                              ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(

@@ -30,6 +30,19 @@ void main() {
     expect(find.text('Selamat Datang di SkripsiFlow'), findsOneWidget);
     expect(find.text('Email Kampus'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(SkripsiFlowLogo), findsOneWidget);
+
+    // Desktop Split Bento Showcase view
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pump();
+
+    expect(find.text('ROADMAP SKRIPSI TERPANTAU'), findsNothing);
+    expect(find.text('AI Topic & Progress Coach'), findsOneWidget);
+    expect(find.text('Bimbingan & Kalender'), findsOneWidget);
+    expect(find.byType(SkripsiFlowLogo), findsOneWidget);
   });
 
   testWidgets('BentoShell renders Desktop Left Sidebar on wide screens',
@@ -275,11 +288,16 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           theme: AppTheme.lightTheme,
-          home: const LoginScreen(),
+          home: const BentoShell(
+            activeRoute: '/student/dashboard',
+            title: 'Dashboard',
+            child: Text('Konten Dashboard'),
+          ),
         ),
       ),
     );
     await tester.pump();
+    expect(find.byType(DoubleBackExitScope), findsOneWidget);
 
     // First back press: blocked, shows prompt SnackBar, does not exit
     await tester.binding.handlePopRoute();
@@ -304,6 +322,33 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(systemPopCalls, 1);
+
+    // Non-dashboard pages (Login & non-dashboard tabs) use normal back behavior
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const LoginScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(DoubleBackExitScope), findsNothing);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const BentoShell(
+            activeRoute: '/student/topic',
+            title: 'Topik Skripsi',
+            child: Text('Daftar Topik'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(DoubleBackExitScope), findsNothing);
   });
 
   testWidgets('DoubleBackExitScope allows single back pop on pushed child route',

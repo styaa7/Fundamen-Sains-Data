@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../services/ml_api_service.dart';
+import 'app_svg_icon.dart';
 
 /// Kartu ringkasan AI untuk Agenda Konsultasi (Mahasiswa) maupun
 /// Ringkasan Kesiapan Bimbingan (Dosen).
@@ -32,7 +33,7 @@ class AiConsultationHelperCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.accent),
+              const AppSvgIcon(AppIcons.magicWand, size: 17, color: AppColors.accent),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
