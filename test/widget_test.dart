@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skripsiflow/app/theme/app_theme.dart';
 import 'package:skripsiflow/core/services/ml_api_service.dart';
 import 'package:skripsiflow/core/widgets/ai_consultation_helper_card.dart';
@@ -399,6 +400,93 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Halaman Detail'), findsNothing);
     expect(find.text('Buka Detail'), findsOneWidget);
+    expect(systemPopCalls, 0);
+  });
+
+  testWidgets('BentoShell bottom nav tabs return to dashboard on back press',
+      (WidgetTester tester) async {
+    int systemPopCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') {
+        systemPopCalls++;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = GoRouter(
+      initialLocation: '/student/dashboard',
+      routes: [
+        GoRoute(
+          path: '/student/dashboard',
+          builder: (_, __) => const BentoShell(
+            activeRoute: '/student/dashboard',
+            title: 'Dashboard Utama',
+            child: Text('Konten Dashboard'),
+          ),
+        ),
+        GoRoute(
+          path: '/student/topic',
+          builder: (_, __) => const BentoShell(
+            activeRoute: '/student/topic',
+            title: 'Topik Skripsi',
+            child: Text('Konten Topik'),
+          ),
+        ),
+        GoRoute(
+          path: '/student/consultation',
+          builder: (_, __) => const BentoShell(
+            activeRoute: '/student/consultation',
+            title: 'Jadwal Bimbingan',
+            child: Text('Konten Konsultasi'),
+          ),
+        ),
+        GoRoute(
+          path: '/student/progress',
+          builder: (_, __) => const BentoShell(
+            activeRoute: '/student/progress',
+            title: 'Roadmap 8 Tahap',
+            child: Text('Konten Roadmap'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Konten Dashboard'), findsOneWidget);
+
+    for (final entry in <String, String>{
+      'Topik': 'Konten Topik',
+      'Konsultasi': 'Konten Konsultasi',
+      'Roadmap': 'Konten Roadmap',
+    }.entries) {
+      await tester.tap(find.text(entry.key).last);
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Konten Dashboard'), findsOneWidget);
+    }
+
     expect(systemPopCalls, 0);
   });
 

@@ -24,15 +24,35 @@ class ConsultationListScreen extends ConsumerStatefulWidget {
 }
 
 class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen> with SingleTickerProviderStateMixin {
+  static final Map<String, List<Consultation>> _cacheByKey = {};
+
   late TabController _tabController;
   List<Consultation> _consultations = [];
   bool _isLoading = true;
+  bool _hasCachedData = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _restoreFromCache();
     _loadConsultations();
+  }
+
+  String? get _cacheKey {
+    final user = ref.read(authControllerProvider).userProfile;
+    if (user == null) return null;
+    return '${user.id}:${user.role.name}';
+  }
+
+  void _restoreFromCache() {
+    final key = _cacheKey;
+    if (key == null) return;
+    final cached = _cacheByKey[key];
+    if (cached == null) return;
+    _consultations = cached;
+    _isLoading = false;
+    _hasCachedData = true;
   }
 
   @override
@@ -42,9 +62,11 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
   }
 
   Future<void> _loadConsultations() async {
-    setState(() {
-      _isLoading = true;
-    });
+    if (!_hasCachedData && mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
 
     final auth = ref.read(authControllerProvider);
     final user = auth.userProfile;
@@ -60,10 +82,16 @@ class _ConsultationListScreenState extends ConsumerState<ConsultationListScreen>
         list = await service.fetchConsultations();
       }
 
+      final key = _cacheKey;
+      if (key != null) {
+        _cacheByKey[key] = list;
+      }
+
       if (mounted) {
         setState(() {
           _consultations = list;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

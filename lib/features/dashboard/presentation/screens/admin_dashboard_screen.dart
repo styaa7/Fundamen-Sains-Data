@@ -19,6 +19,8 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
+  static final Map<String, Map<String, int>> _statsCacheByUserId = {};
+
   Map<String, int> _stats = {
     'students': 0,
     'lecturers': 0,
@@ -26,14 +28,26 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     'consultations': 0,
   };
   bool _isLoadingStats = true;
+  bool _hasCachedData = false;
   SupabaseService? _supabaseService;
   RealtimeChannel? _realtimeChannel;
 
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadStats();
     _setupRealtime();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _statsCacheByUserId[userId];
+    if (cached == null) return;
+    _stats = Map<String, int>.from(cached);
+    _isLoadingStats = false;
+    _hasCachedData = true;
   }
 
   void _setupRealtime() {
@@ -59,13 +73,20 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 
   Future<void> _loadStats() async {
-    setState(() => _isLoadingStats = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoadingStats = true);
+    }
     try {
       final res = await ref.read(supabaseServiceProvider).fetchAdminStats();
+      final userId = ref.read(authControllerProvider).userProfile?.id;
+      if (userId != null) {
+        _statsCacheByUserId[userId] = Map<String, int>.from(res);
+      }
       if (mounted) {
         setState(() {
           _stats = res;
           _isLoadingStats = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

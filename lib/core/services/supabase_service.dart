@@ -871,20 +871,22 @@ class SupabaseService {
   // ===================== ADMIN SERVICE METHODS =====================
   Future<Map<String, int>> fetchAdminStats() async {
     try {
-      final studentsResp = await client.from('profiles').select('id').eq('role', 'mahasiswa');
-      final lecturersResp = await client.from('profiles').select('id').eq('role', 'dosen');
-      // Admin only sees SUBMITTED, APPROVED, REVISION (NO DRAFTS)
-      final topicsResp = await client
-          .from('topic_submissions')
-          .select('id')
-          .inFilter('status', ['SUBMITTED', 'APPROVED', 'REVISION']);
-      final consultationsResp = await client.from('consultations').select('id');
+      final results = await Future.wait<dynamic>([
+        client.from('profiles').select('id').eq('role', 'mahasiswa'),
+        client.from('profiles').select('id').eq('role', 'dosen'),
+        // Admin only sees SUBMITTED, APPROVED, REVISION (NO DRAFTS)
+        client
+            .from('topic_submissions')
+            .select('id')
+            .inFilter('status', ['SUBMITTED', 'APPROVED', 'REVISION']),
+        client.from('consultations').select('id'),
+      ]);
 
       return {
-        'students': (studentsResp as List).length,
-        'lecturers': (lecturersResp as List).length,
-        'topics': (topicsResp as List).length,
-        'consultations': (consultationsResp as List).length,
+        'students': (results[0] as List).length,
+        'lecturers': (results[1] as List).length,
+        'topics': (results[2] as List).length,
+        'consultations': (results[3] as List).length,
       };
     } catch (_) {
       return {

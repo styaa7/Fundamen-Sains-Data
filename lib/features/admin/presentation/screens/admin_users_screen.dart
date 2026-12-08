@@ -22,6 +22,9 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
     with SingleTickerProviderStateMixin {
+  static final Map<String, List<Map<String, dynamic>>> _usersCacheById = {};
+  static final Map<String, List<RegistrationRequest>> _requestsCacheById = {};
+
   late final TabController _tabController;
   final _searchController = TextEditingController();
   String _selectedRole = 'all'; // 'all', 'mahasiswa', 'dosen'
@@ -31,6 +34,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   String? _selectedRequestId;
   bool _isLoading = true;
   bool _isLoadingRequests = true;
+  bool _hasCachedUsers = false;
+  bool _hasCachedRequests = false;
   String? _requestsError;
   SupabaseService? _supabaseService;
   RealtimeChannel? _realtimeChannel;
@@ -39,9 +44,30 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _restoreFromCache();
     _loadUsers();
     _loadRegistrationRequests();
     _setupRealtime();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+
+    final cachedUsers = _usersCacheById[userId];
+    if (cachedUsers != null) {
+      _users = cachedUsers;
+      _isLoading = false;
+      _hasCachedUsers = true;
+    }
+
+    final cachedRequests = _requestsCacheById[userId];
+    if (cachedRequests != null) {
+      _requests = cachedRequests;
+      _selectedRequestId = cachedRequests.isNotEmpty ? cachedRequests.first.id : null;
+      _isLoadingRequests = false;
+      _hasCachedRequests = true;
+    }
   }
 
   void _setupRealtime() {
@@ -67,17 +93,28 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   }
 
   Future<void> _loadUsers() async {
-    setState(() => _isLoading = true);
+    final isDefaultQuery =
+        _selectedRole == 'all' && _searchController.text.trim().isEmpty;
+    if ((!_hasCachedUsers || !isDefaultQuery) && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final service = ref.read(supabaseServiceProvider);
       final list = await service.fetchAdminUsers(
         roleFilter: _selectedRole == 'all' ? null : _selectedRole,
         searchQuery: _searchController.text.trim(),
       );
+      if (isDefaultQuery) {
+        final userId = ref.read(authControllerProvider).userProfile?.id;
+        if (userId != null) {
+          _usersCacheById[userId] = list;
+        }
+      }
       if (mounted) {
         setState(() {
           _users = list;
           _isLoading = false;
+          if (isDefaultQuery) _hasCachedUsers = true;
         });
       }
     } catch (_) {
@@ -86,15 +123,24 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
   }
 
   Future<void> _loadRegistrationRequests() async {
-    setState(() {
-      _isLoadingRequests = true;
-      _requestsError = null;
-    });
+    final isDefaultStatus = _selectedRequestStatus == 'PENDING';
+    if ((!_hasCachedRequests || !isDefaultStatus) && mounted) {
+      setState(() {
+        _isLoadingRequests = true;
+        _requestsError = null;
+      });
+    }
     try {
       final service = ref.read(supabaseServiceProvider);
       final list = await service.fetchAdminRegistrationRequests(
         statusFilter: _selectedRequestStatus,
       );
+      if (isDefaultStatus) {
+        final userId = ref.read(authControllerProvider).userProfile?.id;
+        if (userId != null) {
+          _requestsCacheById[userId] = list;
+        }
+      }
       if (mounted) {
         setState(() {
           _requests = list;
@@ -105,6 +151,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen>
             _selectedRequestId = _requests.first.id;
           }
           _isLoadingRequests = false;
+          if (isDefaultStatus) _hasCachedRequests = true;
         });
       }
     } catch (e) {

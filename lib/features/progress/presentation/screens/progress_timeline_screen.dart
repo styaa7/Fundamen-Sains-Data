@@ -17,6 +17,15 @@ import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
+class _ProgressCache {
+  Thesis? thesis;
+  TopicSubmission? latestTopic;
+  CompletionTimePrediction? completionPrediction;
+  OntimeRiskPrediction? ontimePrediction;
+  int totalConsultations = 0;
+  int daysSinceStart = 0;
+}
+
 class ProgressTimelineScreen extends ConsumerStatefulWidget {
   final String? studentId;
 
@@ -27,7 +36,10 @@ class ProgressTimelineScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen> {
+  static final Map<String, _ProgressCache> _cacheByTargetId = {};
+
   bool _isLoading = true;
+  bool _hasCachedData = false;
   Thesis? _thesis;
   TopicSubmission? _latestTopic;
 
@@ -58,13 +70,34 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadProgress();
     _setupRealtime();
   }
 
-  void _setupRealtime() {
+  String get _targetId {
     final user = ref.read(authControllerProvider).userProfile;
-    final targetId = widget.studentId ?? user?.id ?? '';
+    return widget.studentId ?? user?.id ?? '';
+  }
+
+  void _restoreFromCache() {
+    final targetId = _targetId;
+    if (targetId.isEmpty) return;
+    final cached = _cacheByTargetId[targetId];
+    if (cached == null) return;
+
+    _thesis = cached.thesis;
+    _latestTopic = cached.latestTopic;
+    _completionPrediction = cached.completionPrediction;
+    _ontimePrediction = cached.ontimePrediction;
+    _totalConsultations = cached.totalConsultations;
+    _daysSinceStart = cached.daysSinceStart;
+    _isLoading = false;
+    _hasCachedData = true;
+  }
+
+  void _setupRealtime() {
+    final targetId = _targetId;
     if (targetId.isEmpty) return;
     _supabaseService = ref.read(supabaseServiceProvider);
     _realtimeChannel = _supabaseService!.subscribeToTables(
@@ -83,54 +116,75 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
   }
 
   Future<void> _loadProgress() async {
-    setState(() => _isLoading = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
-      final user = ref.read(authControllerProvider).userProfile;
-      final targetId = widget.studentId ?? user?.id ?? '';
+      final targetId = _targetId;
       final service = ref.read(supabaseServiceProvider);
 
       Thesis? thesisData;
       TopicSubmission? latestTopic;
+      List<TopicSubmission> topics = [];
+      List<Consultation> consults = [];
       if (targetId.isNotEmpty) {
-        thesisData = await service.fetchStudentThesis(targetId);
-        if (thesisData == null) {
-          try {
-            final topics = await service.fetchTopics(studentId: targetId);
-            if (topics.isNotEmpty) latestTopic = topics.first;
-          } catch (_) {}
+        final results = await Future.wait<dynamic>([
+          service.fetchStudentThesis(targetId),
+          service.fetchTopics(studentId: targetId).catchError((_) => <TopicSubmission>[]),
+          service.fetchConsultations(studentId: targetId).catchError((_) => <Consultation>[]),
+        ]);
+        thesisData = results[0] as Thesis?;
+        topics = results[1] as List<TopicSubmission>;
+        consults = results[2] as List<Consultation>;
+        if (thesisData == null && topics.isNotEmpty) {
+          latestTopic = topics.first;
         }
+      }
+
+      if (targetId.isNotEmpty) {
+        _cacheByTargetId.putIfAbsent(targetId, _ProgressCache.new)
+          ..thesis = thesisData
+          ..latestTopic = latestTopic;
       }
 
       if (mounted) {
         setState(() {
           _thesis = thesisData;
           _latestTopic = latestTopic;
-          _completionPrediction = null;
-          _ontimePrediction = null;
+          if (thesisData == null) {
+            _completionPrediction = null;
+            _ontimePrediction = null;
+          }
           _mlError = null;
           _isLoading = false;
+          _hasCachedData = true;
         });
 
         // Jalankan prediksi ML hanya jika mahasiswa sudah memiliki data skripsi aktif
         if (thesisData != null) {
-          _runMlPredictions(targetId, thesisData);
+          _runMlPredictions(
+            targetId,
+            thesisData,
+            prefetchedConsults: consults,
+            prefetchedTopics: topics,
+          );
         }
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _thesis = null;
-          _latestTopic = null;
-          _completionPrediction = null;
-          _ontimePrediction = null;
-          _mlError = null;
           _isLoading = false;
         });
       }
     }
   }
 
-  Future<void> _runMlPredictions(String studentId, Thesis thesis) async {
+  Future<void> _runMlPredictions(
+    String studentId,
+    Thesis thesis, {
+    List<Consultation>? prefetchedConsults,
+    List<TopicSubmission>? prefetchedTopics,
+  }) async {
     if (thesis.overallProgressPercentage >= 100.0) return;
 
     setState(() {
@@ -142,22 +196,32 @@ class _ProgressTimelineScreenState extends ConsumerState<ProgressTimelineScreen>
       final service = ref.read(supabaseServiceProvider);
       final mlApi = ref.read(mlApiServiceProvider);
 
-      List<Consultation> consults = [];
-      List<TopicSubmission> topics = [];
-      try {
-        final fetched = await Future.wait([
-          service.fetchConsultations(studentId: studentId),
-          service.fetchTopics(studentId: studentId),
-        ]);
-        consults = fetched[0] as List<Consultation>;
-        topics = fetched[1] as List<TopicSubmission>;
-      } catch (_) {}
+      List<Consultation> consults = prefetchedConsults ?? [];
+      List<TopicSubmission> topics = prefetchedTopics ?? [];
+      if (prefetchedConsults == null || prefetchedTopics == null) {
+        try {
+          final fetched = await Future.wait([
+            service.fetchConsultations(studentId: studentId),
+            service.fetchTopics(studentId: studentId),
+          ]);
+          consults = fetched[0] as List<Consultation>;
+          topics = fetched[1] as List<TopicSubmission>;
+        } catch (_) {}
+      }
 
       final summary = await mlApi.computeAndPredictThesisProgress(
         thesis: thesis,
         consults: consults,
         topics: topics,
       );
+
+      if (studentId.isNotEmpty) {
+        _cacheByTargetId.putIfAbsent(studentId, _ProgressCache.new)
+          ..completionPrediction = summary.completionPrediction
+          ..ontimePrediction = summary.ontimePrediction
+          ..totalConsultations = summary.totalConsultations
+          ..daysSinceStart = summary.daysSinceStart;
+      }
 
       if (mounted) {
         setState(() {

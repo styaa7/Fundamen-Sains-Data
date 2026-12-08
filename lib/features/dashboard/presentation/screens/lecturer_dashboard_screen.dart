@@ -18,6 +18,13 @@ import '../../../../core/widgets/notification_bell_button.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
+class _LecturerDashboardCache {
+  List<Map<String, dynamic>> theses = const [];
+  List<Consultation> consultations = const [];
+  List<TopicChangeRequest> changeRequests = const [];
+  int pendingTopicsCount = 0;
+}
+
 class LecturerDashboardScreen extends ConsumerStatefulWidget {
   const LecturerDashboardScreen({super.key});
 
@@ -26,7 +33,10 @@ class LecturerDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScreen> {
+  static final Map<String, _LecturerDashboardCache> _cacheByUserId = {};
+
   bool _isLoading = true;
+  bool _hasCachedData = false;
   List<Map<String, dynamic>> _theses = [];
   List<Consultation> _consultations = [];
   List<TopicChangeRequest> _changeRequests = [];
@@ -48,8 +58,23 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadDashboardData();
     _setupRealtime();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _cacheByUserId[userId];
+    if (cached == null) return;
+
+    _theses = cached.theses;
+    _consultations = cached.consultations;
+    _changeRequests = cached.changeRequests;
+    _pendingTopicsCount = cached.pendingTopicsCount;
+    _isLoading = false;
+    _hasCachedData = true;
   }
 
   void _setupRealtime() {
@@ -77,17 +102,35 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
   }
 
   Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final user = ref.read(authControllerProvider).userProfile;
       final service = ref.read(supabaseServiceProvider);
+      final userId = user?.id ?? '';
 
-      final thesesList = await service.fetchLecturerTheses(user?.id ?? '');
-      final consultList = await service.fetchConsultations(lecturerId: user?.id);
-      final topicsList = await service.fetchTopics(lecturerId: user?.id);
-      final changeReqList = await service.fetchLecturerTopicChangeRequests(user?.id ?? '');
+      final results = await Future.wait<dynamic>([
+        service.fetchLecturerTheses(userId),
+        service.fetchConsultations(lecturerId: user?.id),
+        service.fetchTopics(lecturerId: user?.id),
+        service.fetchLecturerTopicChangeRequests(userId),
+      ]);
+
+      final thesesList = results[0] as List<Map<String, dynamic>>;
+      final consultList = results[1] as List<Consultation>;
+      final topicsList = results[2] as List<TopicSubmission>;
+      final changeReqList = results[3] as List<TopicChangeRequest>;
 
       final pendingTopics = topicsList.where((t) => t.status == TopicStatus.submitted || t.status == TopicStatus.underReview).length;
+
+      if (user?.id != null) {
+        _cacheByUserId.putIfAbsent(user!.id, _LecturerDashboardCache.new)
+          ..theses = thesesList
+          ..consultations = consultList
+          ..changeRequests = changeReqList
+          ..pendingTopicsCount = pendingTopics;
+      }
 
       if (mounted) {
         setState(() {
@@ -96,6 +139,7 @@ class _LecturerDashboardScreenState extends ConsumerState<LecturerDashboardScree
           _changeRequests = changeReqList;
           _pendingTopicsCount = pendingTopics;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

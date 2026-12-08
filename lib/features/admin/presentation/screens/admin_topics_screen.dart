@@ -19,15 +19,29 @@ class AdminTopicsScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
+  static final Map<String, List<TopicSubmission>> _cacheByUserId = {};
+
   final _searchController = TextEditingController();
   TopicStatus? _selectedStatus;
   List<TopicSubmission> _allTopics = [];
   bool _isLoading = true;
+  bool _hasCachedData = false;
 
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadTopics();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _cacheByUserId[userId];
+    if (cached == null) return;
+    _allTopics = cached;
+    _isLoading = false;
+    _hasCachedData = true;
   }
 
   @override
@@ -37,16 +51,23 @@ class _AdminTopicsScreenState extends ConsumerState<AdminTopicsScreen> {
   }
 
   Future<void> _loadTopics() async {
-    setState(() => _isLoading = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final service = ref.read(supabaseServiceProvider);
       final list = await service.fetchTopics(
         allowedStatuses: ['SUBMITTED', 'APPROVED', 'REVISION'],
       );
+      final userId = ref.read(authControllerProvider).userProfile?.id;
+      if (userId != null) {
+        _cacheByUserId[userId] = list;
+      }
       if (mounted) {
         setState(() {
           _allTopics = list;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

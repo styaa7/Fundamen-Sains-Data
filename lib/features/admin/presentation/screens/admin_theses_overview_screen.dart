@@ -15,9 +15,12 @@ class AdminThesesOverviewScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewScreen> {
+  static final Map<String, List<Map<String, dynamic>>> _cacheByUserId = {};
+
   final _searchController = TextEditingController();
   List<Map<String, dynamic>> _theses = [];
   bool _isLoading = true;
+  bool _hasCachedData = false;
 
   final List<String> _stageNames = [
     'Pengajuan Topik',
@@ -33,7 +36,18 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadTheses();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _cacheByUserId[userId];
+    if (cached == null) return;
+    _theses = cached;
+    _isLoading = false;
+    _hasCachedData = true;
   }
 
   @override
@@ -43,14 +57,21 @@ class _AdminThesesOverviewScreenState extends ConsumerState<AdminThesesOverviewS
   }
 
   Future<void> _loadTheses() async {
-    setState(() => _isLoading = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final service = ref.read(supabaseServiceProvider);
       final list = await service.fetchAdminTheses();
+      final userId = ref.read(authControllerProvider).userProfile?.id;
+      if (userId != null) {
+        _cacheByUserId[userId] = list;
+      }
       if (mounted) {
         setState(() {
           _theses = list;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

@@ -15,9 +15,12 @@ class LecturerStudentsScreen extends ConsumerStatefulWidget {
 }
 
 class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen> {
+  static final Map<String, List<Map<String, dynamic>>> _cacheByUserId = {};
+
   final _searchController = TextEditingController();
   List<Map<String, dynamic>> _theses = [];
   bool _isLoading = true;
+  bool _hasCachedData = false;
   String _selectedFilter = 'Semua'; // 'Semua', 'Aktif', 'Selesai'
 
   static const List<String> _stageNames = [
@@ -34,7 +37,18 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadStudents();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _cacheByUserId[userId];
+    if (cached == null) return;
+    _theses = cached;
+    _isLoading = false;
+    _hasCachedData = true;
   }
 
   @override
@@ -44,15 +58,21 @@ class _LecturerStudentsScreenState extends ConsumerState<LecturerStudentsScreen>
   }
 
   Future<void> _loadStudents() async {
-    setState(() => _isLoading = true);
+    if (!_hasCachedData && mounted) {
+      setState(() => _isLoading = true);
+    }
     try {
       final user = ref.read(authControllerProvider).userProfile;
       final service = ref.read(supabaseServiceProvider);
       final list = await service.fetchLecturerTheses(user?.id ?? '');
+      if (user?.id != null) {
+        _cacheByUserId[user!.id] = list;
+      }
       if (mounted) {
         setState(() {
           _theses = list;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {

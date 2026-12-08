@@ -22,6 +22,16 @@ import '../../../../core/widgets/notification_bell_button.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
+class _StudentDashboardCache {
+  TopicSubmission? latestTopic;
+  Thesis? studentThesis;
+  TopicChangeRequest? activeChangeRequest;
+  bool hasApprovedTopic = false;
+  List<Consultation> consultations = const [];
+  List<Map<String, dynamic>> todos = const [];
+  ThesisMlSummary? mlSummary;
+}
+
 class StudentDashboardScreen extends ConsumerStatefulWidget {
   const StudentDashboardScreen({super.key});
 
@@ -32,6 +42,8 @@ class StudentDashboardScreen extends ConsumerStatefulWidget {
 
 class _StudentDashboardScreenState
     extends ConsumerState<StudentDashboardScreen> {
+  static final Map<String, _StudentDashboardCache> _cacheByUserId = {};
+
   TopicSubmission? _latestTopic;
   Thesis? _studentThesis;
   TopicChangeRequest? _activeChangeRequest;
@@ -40,6 +52,7 @@ class _StudentDashboardScreenState
   double _overallProgress = 0.0;
   int _currentStageOrder = 1;
   bool _isLoadingTopic = true;
+  bool _hydratedFromCache = false;
   ThesisMlSummary? _mlSummary;
   bool _isLoadingMl = false;
   String? _aiTipText;
@@ -51,8 +64,29 @@ class _StudentDashboardScreenState
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadLatestTopic();
     _setupRealtime();
+  }
+
+  void _restoreFromCache() {
+    final userId = ref.read(authControllerProvider).userProfile?.id;
+    if (userId == null) return;
+    final cached = _cacheByUserId[userId];
+    if (cached == null) return;
+
+    _latestTopic = cached.latestTopic;
+    _studentThesis = cached.studentThesis;
+    _activeChangeRequest = cached.activeChangeRequest;
+    _hasApprovedTopic = cached.hasApprovedTopic;
+    _consultations = cached.consultations;
+    _todoItems
+      ..clear()
+      ..addAll(cached.todos.map((item) => Map<String, dynamic>.from(item)));
+    _mlSummary = cached.mlSummary;
+    _isLoadingTopic = false;
+    _hydratedFromCache = true;
+    _syncStageWithThesisAndTopic();
   }
 
   void _setupRealtime() {
@@ -86,20 +120,52 @@ class _StudentDashboardScreenState
     final service = ref.read(supabaseServiceProvider);
 
     try {
-      final topics = await service.fetchTopics(studentId: user?.id);
+      final List<TopicSubmission> topics;
       Thesis? thesis;
       TopicChangeRequest? changeRequest;
       List<Consultation> consults = [];
       List<Map<String, dynamic>> todos = [];
-      if (user?.id != null) {
-        thesis = await service.fetchStudentThesis(user!.id);
-        changeRequest = await service.fetchActiveTopicChangeRequest(user.id);
-        consults = await service.fetchConsultations(studentId: user.id);
-        todos = await service.fetchStudentTodos(user.id);
+      final userId = user?.id;
+      if (userId != null) {
+        final results = await Future.wait<dynamic>([
+          service.fetchTopics(studentId: userId),
+          service.fetchStudentThesis(userId),
+          service.fetchActiveTopicChangeRequest(userId),
+          service.fetchConsultations(studentId: userId),
+          service.fetchStudentTodos(userId),
+        ]);
+        topics = results[0] as List<TopicSubmission>;
+        thesis = results[1] as Thesis?;
+        changeRequest = results[2] as TopicChangeRequest?;
+        consults = results[3] as List<Consultation>;
+        todos = results[4] as List<Map<String, dynamic>>;
+      } else {
+        topics = await service.fetchTopics(studentId: user?.id);
       }
 
       final hasApproved = topics.any((t) => t.status == TopicStatus.approved) ||
           (thesis != null);
+      final mappedTodos = todos
+          .map((t) => <String, dynamic>{
+                'id': t['id'] as String,
+                'title': t['title'] as String? ?? '',
+                'subtitle':
+                    t['subtitle'] as String? ?? 'Target pribadi mahasiswa',
+                'isCompleted': t['is_completed'] as bool? ?? false,
+              })
+          .toList();
+
+      if (userId != null) {
+        final cacheEntry =
+            _cacheByUserId.putIfAbsent(userId, _StudentDashboardCache.new);
+        cacheEntry
+          ..latestTopic = topics.isNotEmpty ? topics.first : null
+          ..studentThesis = thesis
+          ..activeChangeRequest = changeRequest
+          ..hasApprovedTopic = hasApproved
+          ..consultations = consults
+          ..todos = mappedTodos.map((e) => Map<String, dynamic>.from(e)).toList();
+      }
 
       if (mounted) {
         setState(() {
@@ -110,13 +176,7 @@ class _StudentDashboardScreenState
           _consultations = consults;
           _todoItems
             ..clear()
-            ..addAll(todos.map((t) => {
-                  'id': t['id'] as String,
-                  'title': t['title'] as String? ?? '',
-                  'subtitle':
-                      t['subtitle'] as String? ?? 'Target pribadi mahasiswa',
-                  'isCompleted': t['is_completed'] as bool? ?? false,
-                }));
+            ..addAll(mappedTodos);
           _isLoadingTopic = false;
           _syncStageWithThesisAndTopic();
         });
@@ -1033,15 +1093,20 @@ class _StudentDashboardScreenState
             children: [
               Expanded(
                 flex: 7,
-                child:
-                    _buildHeroProgressCard().animate().fadeIn(duration: 350.ms),
+                child: _hydratedFromCache
+                    ? _buildHeroProgressCard()
+                    : _buildHeroProgressCard()
+                        .animate()
+                        .fadeIn(duration: 180.ms),
               ),
               const SizedBox(width: 20),
               Expanded(
                 flex: 5,
-                child: _buildDesktopAiAnalyticsBentoCard()
-                    .animate()
-                    .fadeIn(delay: 80.ms, duration: 350.ms),
+                child: _hydratedFromCache
+                    ? _buildDesktopAiAnalyticsBentoCard()
+                    : _buildDesktopAiAnalyticsBentoCard()
+                        .animate()
+                        .fadeIn(delay: 40.ms, duration: 180.ms),
               ),
             ],
           ),
@@ -1106,8 +1171,10 @@ class _StudentDashboardScreenState
           ),
         )
             .animate()
-            .fadeIn(delay: 110.ms, duration: 280.ms)
-            .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
+            .fadeIn(
+              delay: _hydratedFromCache ? 0.ms : 60.ms,
+              duration: _hydratedFromCache ? 0.ms : 180.ms,
+            ),
         const SizedBox(height: 20),
 
         // Row 3: Target & Catatan Mandiri (7 cols) + Smart Tips (5 cols)
@@ -1147,8 +1214,10 @@ class _StudentDashboardScreenState
           ),
         )
             .animate()
-            .fadeIn(delay: 160.ms, duration: 280.ms)
-            .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic),
+            .fadeIn(
+              delay: _hydratedFromCache ? 0.ms : 90.ms,
+              duration: _hydratedFromCache ? 0.ms : 180.ms,
+            ),
       ],
     );
   }
@@ -1161,18 +1230,21 @@ class _StudentDashboardScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildHeroProgressCard()
-            .animate()
-            .fadeIn(duration: 350.ms)
-            .slideY(begin: 0.05, end: 0, duration: 350.ms),
+        _hydratedFromCache
+            ? _buildHeroProgressCard()
+            : _buildHeroProgressCard().animate().fadeIn(duration: 180.ms),
         if (_mlSummary != null) ...[
           const SizedBox(height: 12),
-          _buildMobileMlMiniRow(_mlSummary!)
-              .animate()
-              .fadeIn(delay: 60.ms, duration: 280.ms),
+          _hydratedFromCache
+              ? _buildMobileMlMiniRow(_mlSummary!)
+              : _buildMobileMlMiniRow(_mlSummary!)
+                  .animate()
+                  .fadeIn(delay: 40.ms, duration: 180.ms),
         ],
         const SizedBox(height: 14),
-        _buildStatsRow().animate().fadeIn(delay: 80.ms, duration: 350.ms),
+        _hydratedFromCache
+            ? _buildStatsRow()
+            : _buildStatsRow().animate().fadeIn(delay: 60.ms, duration: 180.ms),
         const SizedBox(height: 18),
         _buildSectionHeader(title: 'Akses Cepat'),
         const SizedBox(height: 10),
@@ -1233,6 +1305,11 @@ class _StudentDashboardScreenState
             consults: consults,
             topics: topics,
           );
+      final userId = ref.read(authControllerProvider).userProfile?.id;
+      if (userId != null) {
+        _cacheByUserId.putIfAbsent(userId, _StudentDashboardCache.new)
+            .mlSummary = summary;
+      }
       if (mounted) {
         setState(() {
           _mlSummary = summary;

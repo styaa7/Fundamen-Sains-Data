@@ -347,14 +347,20 @@ class BentoShell extends ConsumerWidget {
           : null,
     );
 
-    const dashboardRoutes = {
-      '/student/dashboard',
-      '/lecturer/dashboard',
-      '/admin/dashboard',
-    };
-    return dashboardRoutes.contains(activeRoute)
-        ? DoubleBackExitScope(child: scaffold)
-        : scaffold;
+    final dashboardRoute = navItems.first.route;
+    if (activeRoute == dashboardRoute) {
+      return DoubleBackExitScope(child: scaffold);
+    }
+
+    final canRoutePop = ModalRoute.of(context)?.canPop ?? false;
+    return PopScope(
+      canPop: canRoutePop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || !context.mounted) return;
+        GoRouter.maybeOf(context)?.go(dashboardRoute);
+      },
+      child: scaffold,
+    );
   }
 
   Widget _buildBodyContainer(BuildContext context, {required bool isDesktop}) {

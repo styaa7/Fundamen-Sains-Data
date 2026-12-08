@@ -14,6 +14,12 @@ import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
+class _TopicListCache {
+  List<TopicSubmission> topics = const [];
+  TopicChangeRequest? activeChangeRequest;
+  bool hasApprovedTopic = false;
+}
+
 class TopicListScreen extends ConsumerStatefulWidget {
   const TopicListScreen({super.key});
 
@@ -22,21 +28,46 @@ class TopicListScreen extends ConsumerStatefulWidget {
 }
 
 class _TopicListScreenState extends ConsumerState<TopicListScreen> {
+  static final Map<String, _TopicListCache> _cacheByKey = {};
+
   List<TopicSubmission> _topics = [];
   TopicChangeRequest? _activeChangeRequest;
   bool _hasApprovedTopic = false;
   bool _isLoading = true;
+  bool _hasCachedData = false;
 
   @override
   void initState() {
     super.initState();
+    _restoreFromCache();
     _loadTopics();
   }
 
+  String? get _cacheKey {
+    final user = ref.read(authControllerProvider).userProfile;
+    if (user == null) return null;
+    return '${user.id}:${user.role.name}';
+  }
+
+  void _restoreFromCache() {
+    final key = _cacheKey;
+    if (key == null) return;
+    final cached = _cacheByKey[key];
+    if (cached == null) return;
+
+    _topics = cached.topics;
+    _activeChangeRequest = cached.activeChangeRequest;
+    _hasApprovedTopic = cached.hasApprovedTopic;
+    _isLoading = false;
+    _hasCachedData = true;
+  }
+
   Future<void> _loadTopics() async {
-    setState(() {
-      _isLoading = true;
-    });
+    if (!_hasCachedData && mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
 
     final auth = ref.read(authControllerProvider);
     final user = auth.userProfile;
@@ -48,11 +79,18 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
       bool hasApproved = false;
 
       if (user?.role == UserRole.mahasiswa) {
-        list = await service.fetchTopics(studentId: user?.id);
         if (user != null) {
-          changeReq = await service.fetchActiveTopicChangeRequest(user.id);
-          hasApproved = await service.hasApprovedTopic(user.id) ||
+          final results = await Future.wait<dynamic>([
+            service.fetchTopics(studentId: user.id),
+            service.fetchActiveTopicChangeRequest(user.id),
+            service.hasApprovedTopic(user.id),
+          ]);
+          list = results[0] as List<TopicSubmission>;
+          changeReq = results[1] as TopicChangeRequest?;
+          hasApproved = (results[2] as bool) ||
               list.any((t) => t.status == TopicStatus.approved);
+        } else {
+          list = await service.fetchTopics(studentId: user?.id);
         }
       } else if (user?.role == UserRole.dosen) {
         list = await service.fetchTopics(lecturerId: user?.id);
@@ -62,12 +100,21 @@ class _TopicListScreenState extends ConsumerState<TopicListScreen> {
         list = list.where((t) => t.status != TopicStatus.draft).toList();
       }
 
+      final key = _cacheKey;
+      if (key != null) {
+        _cacheByKey.putIfAbsent(key, _TopicListCache.new)
+          ..topics = list
+          ..activeChangeRequest = changeReq
+          ..hasApprovedTopic = hasApproved;
+      }
+
       if (mounted) {
         setState(() {
           _topics = list;
           _activeChangeRequest = changeReq;
           _hasApprovedTopic = hasApproved;
           _isLoading = false;
+          _hasCachedData = true;
         });
       }
     } catch (_) {
