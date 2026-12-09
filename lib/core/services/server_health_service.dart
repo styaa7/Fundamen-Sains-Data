@@ -22,11 +22,13 @@ enum ServerStatusState {
 class ServerSubItem {
   final String name;
   final bool isOnline;
+  final bool isOptionalUnconfigured;
   final String detail;
 
   const ServerSubItem({
     required this.name,
     required this.isOnline,
+    this.isOptionalUnconfigured = false,
     required this.detail,
   });
 }
@@ -398,6 +400,7 @@ class ServerHealthService {
       return ServerSubItem(
         name: (p['label'] ?? p['provider'] ?? 'Provider').toString(),
         isOnline: configured && reachable,
+        isOptionalUnconfigured: !configured,
         detail: (p['detail'] ?? (configured ? 'Aktif' : 'Belum diisi')).toString(),
       );
     }).toList();

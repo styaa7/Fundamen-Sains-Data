@@ -342,15 +342,33 @@ class _ServerItemTile extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: item.subItems.map((sub) {
-                final subColor = sub.isOnline ? AppColors.success : AppColors.danger;
-                final subBg = sub.isOnline ? AppColors.successLight : AppColors.dangerLight;
+                final Color subColor;
+                final Color subBg;
+                final Color borderColor;
+                final Color labelColor;
+                if (sub.isOnline) {
+                  subColor = AppColors.success;
+                  subBg = AppColors.successLight;
+                  borderColor = AppColors.success.withValues(alpha: 0.35);
+                  labelColor = AppColors.slate700;
+                } else if (sub.isOptionalUnconfigured) {
+                  subColor = AppColors.slate500;
+                  subBg = AppColors.slate100;
+                  borderColor = AppColors.slate300;
+                  labelColor = AppColors.slate600;
+                } else {
+                  subColor = AppColors.danger;
+                  subBg = AppColors.dangerLight;
+                  borderColor = AppColors.danger.withValues(alpha: 0.35);
+                  labelColor = AppColors.danger;
+                }
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: AppColors.white,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: subColor.withValues(alpha: 0.35),
+                      color: borderColor,
                     ),
                   ),
                   child: Row(
@@ -370,7 +388,7 @@ class _ServerItemTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
-                          color: sub.isOnline ? AppColors.slate700 : subColor,
+                          color: labelColor,
                         ),
                       ),
                       const SizedBox(width: 4),
