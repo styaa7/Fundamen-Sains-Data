@@ -14,6 +14,7 @@ Usage:
 
 import os
 import json
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,6 +33,7 @@ from models.ai_advisor import (
     generate_consultation_helper_with_gemini,
     generate_smart_tip_with_gemini,
     generate_study_plan_with_gemini,
+    get_ai_provider_status,
     review_topic_with_gemini,
 )
 
@@ -217,10 +219,63 @@ def root():
                 "POST /ai/smart-tip",
             ],
             "info": [
+                "GET /health",
                 "GET /models/metrics",
                 "GET /docs",
             ],
         },
+    }
+
+
+@app.get("/health", tags=["Model Info"])
+async def health_check(probe_ai: bool = False):
+    """
+    🩺 Health Check Server ML API, Model .joblib, & Kesiapan AI Advisor.
+    """
+    saved_dir = os.path.join(os.path.dirname(__file__), "saved_models")
+    required_artifacts = {
+        "linear_regression": [
+            "linear_regression.joblib",
+            "lr_scaler.joblib",
+        ],
+        "logistic_regression": [
+            "logistic_regression.joblib",
+            "logr_scaler.joblib",
+        ],
+        "naive_bayes": [
+            "naive_bayes_pipeline.joblib",
+        ],
+        "svm": [
+            "svm_pipeline.joblib",
+        ],
+    }
+
+    models_status = {}
+    for model_key, files in required_artifacts.items():
+        ready = all(os.path.exists(os.path.join(saved_dir, fname)) for fname in files)
+        models_status[model_key] = {
+            "ready": ready,
+            "files": files,
+        }
+
+    all_models_ready = all(item["ready"] for item in models_status.values())
+    ai_status = await get_ai_provider_status(probe_live=probe_ai)
+
+    overall_status = "healthy" if (all_models_ready and ai_status["active"]) else "degraded"
+
+    return {
+        "success": True,
+        "status": overall_status,
+        "service": "SkripsiFlow ML API",
+        "version": "1.0.0",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "ml_models": {
+            "all_ready": all_models_ready,
+            "ready_count": sum(1 for item in models_status.values() if item["ready"]),
+            "total_count": len(models_status),
+            "details": models_status,
+        },
+        "ai_advisor": ai_status,
     }
 
 

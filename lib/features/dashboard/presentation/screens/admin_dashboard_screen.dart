@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/services/server_health_service.dart';
 import '../../../../core/services/supabase_service.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_svg_icon.dart';
 import '../../../../core/widgets/bento_shell.dart';
+import '../../../admin/presentation/widgets/server_status_card.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,7 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   static final Map<String, Map<String, int>> _statsCacheByUserId = {};
+  static ServerHealthReport? _cachedHealthReport;
 
   Map<String, int> _stats = {
     'students': 0,
@@ -29,6 +32,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   };
   bool _isLoadingStats = true;
   bool _hasCachedData = false;
+  ServerHealthReport? _healthReport = _cachedHealthReport;
+  bool _isCheckingServers = false;
   SupabaseService? _supabaseService;
   RealtimeChannel? _realtimeChannel;
 
@@ -37,6 +42,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     super.initState();
     _restoreFromCache();
     _loadStats();
+    _checkServers();
     _setupRealtime();
   }
 
@@ -92,6 +98,34 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     } catch (_) {
       if (mounted) setState(() => _isLoadingStats = false);
     }
+  }
+
+  Future<void> _checkServers() async {
+    if (_isCheckingServers) return;
+    if (mounted) {
+      setState(() => _isCheckingServers = true);
+    }
+    try {
+      final report = await ref.read(serverHealthServiceProvider).checkAllServers();
+      _cachedHealthReport = report;
+      if (mounted) {
+        setState(() {
+          _healthReport = report;
+          _isCheckingServers = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isCheckingServers = false);
+      }
+    }
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      _loadStats(),
+      _checkServers(),
+    ]);
   }
 
   @override
@@ -172,7 +206,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
         ),
       ],
-      onRefresh: _loadStats,
+      onRefresh: _refreshAll,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -228,6 +262,21 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
               ],
             ),
+          const SizedBox(height: 24),
+          Text(
+            'Pemantauan Infrastruktur Server',
+            style: AppTheme.displayFont(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate900,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ServerStatusMonitorCard(
+            report: _healthReport,
+            isChecking: _isCheckingServers,
+            onRefresh: _checkServers,
+          ).animate().fadeIn(delay: 110.ms, duration: 240.ms),
           const SizedBox(height: 24),
           Text(
             'Manajemen Master Data',

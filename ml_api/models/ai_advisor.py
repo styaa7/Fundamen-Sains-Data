@@ -7,6 +7,7 @@ Mendukung:
   - Google Gemini (`GEMINI_API_KEY`) dengan auto-discovery model aktif
 """
 
+import asyncio
 import json
 import os
 from typing import Any, Dict, List, Optional, Tuple
@@ -559,4 +560,190 @@ async def generate_smart_tip_with_gemini(
         "tip": str(parsed.get("tip") or "").strip(),
         "kategori": str(parsed.get("kategori") or "Bimbingan").strip(),
         "model": model_name,
+    }
+
+
+async def _probe_openai_compatible_models(
+    client: httpx.AsyncClient,
+    *,
+    name: str,
+    label: str,
+    endpoint: str,
+    api_key: str,
+    model: str,
+) -> Dict[str, Any]:
+    try:
+        resp = await client.get(
+            endpoint,
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
+        if resp.status_code == 200:
+            return {
+                "provider": name,
+                "label": label,
+                "configured": True,
+                "reachable": True,
+                "model": model,
+                "detail": "Terhubung",
+            }
+        return {
+            "provider": name,
+            "label": label,
+            "configured": True,
+            "reachable": False,
+            "model": model,
+            "detail": _extract_provider_error(resp),
+        }
+    except Exception as exc:
+        return {
+            "provider": name,
+            "label": label,
+            "configured": True,
+            "reachable": False,
+            "model": model,
+            "detail": str(exc),
+        }
+
+
+async def _probe_gemini_models(
+    client: httpx.AsyncClient,
+    *,
+    api_key: str,
+    model: str,
+) -> Dict[str, Any]:
+    try:
+        resp = await client.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            params={"key": api_key},
+        )
+        if resp.status_code == 200:
+            return {
+                "provider": "gemini",
+                "label": "Google Gemini",
+                "configured": True,
+                "reachable": True,
+                "model": model,
+                "detail": "Terhubung",
+            }
+        return {
+            "provider": "gemini",
+            "label": "Google Gemini",
+            "configured": True,
+            "reachable": False,
+            "model": model,
+            "detail": _extract_provider_error(resp),
+        }
+    except Exception as exc:
+        return {
+            "provider": "gemini",
+            "label": "Google Gemini",
+            "configured": True,
+            "reachable": False,
+            "model": model,
+            "detail": str(exc),
+        }
+
+
+async def get_ai_provider_status(probe_live: bool = False) -> Dict[str, Any]:
+    """Laporkan status konfigurasi & keterjangkauan provider AI Advisor (tanpa membocorkan API key)."""
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    openrouter_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+
+    preferred = (os.getenv("AI_PROVIDER") or "").strip().lower()
+    order: List[str] = []
+    if preferred in ("groq", "openrouter", "openai", "gemini"):
+        order.append(preferred)
+    for name in ("groq", "openrouter", "openai", "gemini"):
+        if name not in order:
+            order.append(name)
+
+    configs = {
+        "groq": {
+            "label": "Groq AI",
+            "key": groq_key,
+            "model": (os.getenv("GROQ_MODEL") or os.getenv("AI_MODEL") or _DEFAULT_GROQ_MODELS[0]).strip(),
+            "endpoint": "https://api.groq.com/openai/v1/models",
+        },
+        "openrouter": {
+            "label": "OpenRouter AI",
+            "key": openrouter_key,
+            "model": (os.getenv("OPENROUTER_MODEL") or os.getenv("AI_MODEL") or _DEFAULT_OPENROUTER_MODELS[0]).strip(),
+            "endpoint": "https://openrouter.ai/api/v1/models",
+        },
+        "openai": {
+            "label": "OpenAI-Compatible",
+            "key": openai_key,
+            "model": (os.getenv("OPENAI_MODEL") or os.getenv("AI_MODEL") or "gpt-4o-mini").strip(),
+            "endpoint": f"{(os.getenv('OPENAI_BASE_URL') or 'https://api.openai.com/v1').rstrip('/')}/models",
+        },
+        "gemini": {
+            "label": "Google Gemini",
+            "key": gemini_key,
+            "model": (os.getenv("GEMINI_MODEL") or _cached_active_gemini_model or _DEFAULT_GEMINI_MODELS[0]).strip(),
+            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models",
+        },
+    }
+
+    configured = [name for name in order if configs[name]["key"]]
+    providers_detail: List[Dict[str, Any]] = []
+
+    if probe_live and configured:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            tasks = []
+            for name in order:
+                cfg = configs[name]
+                if not cfg["key"]:
+                    providers_detail.append({
+                        "provider": name,
+                        "label": cfg["label"],
+                        "configured": False,
+                        "reachable": False,
+                        "model": cfg["model"],
+                        "detail": "API key belum dikonfigurasi",
+                    })
+                elif name == "gemini":
+                    tasks.append(_probe_gemini_models(client, api_key=cfg["key"], model=cfg["model"]))
+                else:
+                    tasks.append(
+                        _probe_openai_compatible_models(
+                            client,
+                            name=name,
+                            label=cfg["label"],
+                            endpoint=cfg["endpoint"],
+                            api_key=cfg["key"],
+                            model=cfg["model"],
+                        )
+                    )
+            if tasks:
+                live_results = await asyncio.gather(*tasks)
+                by_name = {item["provider"]: item for item in live_results}
+                providers_detail = [
+                    by_name[name] if name in by_name else next(p for p in providers_detail if p["provider"] == name)
+                    for name in order
+                ]
+    else:
+        for name in order:
+            cfg = configs[name]
+            is_cfg = bool(cfg["key"])
+            providers_detail.append({
+                "provider": name,
+                "label": cfg["label"],
+                "configured": is_cfg,
+                "reachable": is_cfg,
+                "model": cfg["model"],
+                "detail": "Terkonfigurasi" if is_cfg else "API key belum dikonfigurasi",
+            })
+
+    reachable_list = [p for p in providers_detail if p["configured"] and p["reachable"]]
+    active = len(reachable_list) > 0
+    primary = reachable_list[0]["provider"] if reachable_list else (configured[0] if configured else None)
+
+    return {
+        "active": active,
+        "configured": len(configured) > 0,
+        "primary_provider": primary,
+        "configured_providers": configured,
+        "providers": providers_detail,
     }
